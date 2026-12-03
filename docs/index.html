@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Climbing Training Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#e7cfa2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Climb Tracker">
+<meta name="description" content="Plan, log and review bouldering and board training. Your data stays on your device.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a calm coach's logbook. Numbers first, plain words, every warning explains itself.
+IDEA: a training board. Plywood panel with a bolt-hole grid; sessions light up like LED holds (green planned, blue done, orange skipped, magenta missed or flagged).
+PICTURE: the week strip of hold-lights on the plywood band, then the working log itself.
+COLOUR and TYPE: plywood band, rubber-black ink, white panels; LED colours only as status lights. Barlow Condensed for titles and figures, Inter for text.
+LAYOUT: one 760px column, phone-first, fixed bottom tabs, bottom sheets for dialogs, two columns above 700px for side panels.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#f5f3ee,#111114);--card:light-dark(#fff,#1b1b20);--ink:light-dark(#17161a,#eeebe4);--muted:light-dark(#65615a,#a39f97);--line:light-dark(#e2dccf,#2f2e35);
+  --ply:light-dark(#e7cfa2,#3a2d1d);--ply2:light-dark(#dcc08e,#2b2116);--hole:light-dark(rgba(110,80,35,.38),rgba(0,0,0,.55));--plyink:light-dark(#2f210d,#f3e4c6);
+  --start:#12a14b;--hand:#1677e0;--foot:#ee8600;--finish:#d4177a;
+  --chip:light-dark(#efebe2,#25242a);--on:light-dark(#17161a,#eeebe4);--onink:light-dark(#fff,#17161a);--r:14px;
+  --fd:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;--fb:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body.locked{overflow:hidden}
+h1,h2,h3{font-family:var(--fd);font-weight:700;line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h1{font-size:clamp(32px,7vw,44px)}h2{font-size:24px;margin-top:4px}h3{font-size:20px}
+p{margin:0 0 10px}a{color:var(--hand)}
+.small{font-size:14px}.muted{color:var(--muted)}.nowrap{white-space:nowrap}.grow{flex:1}.err{color:var(--finish);font-weight:600}.ok{color:var(--start);font-weight:600}
+.lead{font-size:17px;max-width:62ch}.eyebrow{font-size:14px;font-weight:600;margin:0 0 4px;opacity:.85}
+.top{display:flex;align-items:center;gap:10px;padding:10px max(4vw,14px);max-width:760px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:8px;font:700 20px/1 var(--fd);flex:1;white-space:nowrap;overflow:hidden}.brand span{overflow:hidden;text-overflow:ellipsis}@media(max-width:480px){.brand .long{display:none}}
+.brand svg{width:26px;height:26px}
+main{max-width:760px;margin:0 auto}
+.band{padding:18px max(4vw,14px)}
+.hero{background:radial-gradient(circle at 12px 12px,var(--hole) 0 3px,transparent 3.6px) 0 0/24px 24px,linear-gradient(170deg,var(--ply),var(--ply2));color:var(--plyink);border-radius:var(--r);margin:0 max(2vw,8px)}
+.hero .muted{color:inherit;opacity:.8}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:0 0 14px}
+.two{display:grid;gap:0 14px}@media(min-width:700px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sec-h{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:8px}.sec-h h1,.sec-h h2{margin:0}
+.count{font:700 20px var(--fd);background:var(--chip);border-radius:999px;padding:2px 12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.grid4{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+.field{display:grid;gap:5px;margin:10px 0}.field>span{font-size:14px;font-weight:600;color:var(--muted)}
+input,select,textarea{font:16px var(--fb);color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:8px 11px;width:100%}
+textarea{min-height:64px;resize:vertical}.mono{font:13px ui-monospace,monospace}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--hand);outline-offset:1px}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--ink)}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}
+.btn{font:600 16px var(--fb);min-height:44px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--on);color:var(--onink)}.btn.ghost{border-color:var(--line);background:var(--card)}
+.btn.big{min-height:54px;font-size:18px;width:100%}.btn.danger{border-color:var(--finish);color:var(--finish)}.btn.small{min-height:40px;font-size:14px}
+.btn.link{border:0;padding:6px 4px;min-height:36px;text-decoration:underline;text-underline-offset:3px;background:none}
+.btn.icon{width:48px;padding:0;font-size:24px}
+.link{font:inherit;background:none;border:0;color:var(--ink);text-decoration:underline;cursor:pointer;padding:6px 0;min-height:36px}
+.icon-btn{width:44px;height:44px;border:0;background:none;color:var(--ink);border-radius:10px;cursor:pointer;display:grid;place-items:center;flex:none}.icon-btn svg{width:22px;height:22px}
+.chip{font:500 15px var(--fb);min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid transparent;background:var(--chip);color:var(--ink);cursor:pointer}
+.chip.on{background:var(--on);color:var(--onink)}.chip.disabled{opacity:.45;cursor:default}
+.sep{width:1px;height:28px;background:var(--line)}
+.led{display:inline-block;width:11px;height:11px;border-radius:50%;border:2.5px solid currentColor;flex:none;vertical-align:middle}
+.led.big{width:16px;height:16px;margin-top:6px}
+.led-start{color:var(--start)}.led-hand{color:var(--hand);background:var(--hand);box-shadow:0 0 7px var(--hand)}.led-hand.mod{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--foot)}
+.led-foot{color:var(--foot);background:var(--foot)}.led-finish{color:var(--finish);background:var(--finish);box-shadow:0 0 7px var(--finish)}.led-off{color:currentColor;opacity:.25}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0 8px}
+.day{display:grid;justify-items:center;gap:2px;padding:8px 2px;border-radius:12px;border:2px solid transparent;background:light-dark(rgba(255,255,255,.55),rgba(0,0,0,.35));color:inherit;cursor:pointer;min-height:76px;font:inherit}
+.day .dn{font-size:13px;opacity:.8}.day b{font:700 24px/1 var(--fd)}.day .leds{display:flex;gap:3px;min-height:14px;align-items:center}
+.day.today{border-color:currentColor}.day.sel{background:var(--card);color:var(--ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap}.legend span{display:flex;gap:6px;align-items:center}
+.sess-h{display:flex;gap:12px;align-items:flex-start}.sess-h h3{margin:0 0 2px}
+.pill{font:600 13px var(--fb);padding:3px 10px;border-radius:999px;white-space:nowrap;border:1.5px solid currentColor}
+.p-planned{color:var(--start)}.p-done{color:#fff;background:var(--hand);border-color:var(--hand)}.p-modified{color:var(--foot)}.p-skipped{color:#fff;background:var(--foot);border-color:var(--foot)}.p-missed{color:#fff;background:var(--finish);border-color:var(--finish)}
+.v-improved{color:#fff;background:var(--hand);border-color:var(--hand)}.v-declined{color:#fff;background:var(--finish);border-color:var(--finish)}.v-flat,.v-not-retested,.v-first-test{color:var(--muted)}
+.targets{list-style:none;padding:0;margin:10px 0}.targets li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px dashed var(--line);font-size:15px}.targets li span:last-child{text-align:right;font-weight:600}
+.flag{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--finish);border-radius:var(--r);padding:12px 14px;margin:0 0 10px}.flag.info{border-left-color:var(--foot)}
+.flag-h{display:flex;gap:10px}.flag-h .led{margin-top:6px}.flag-h p{margin:2px 0 0;font-size:15px}
+.why-btn{font:600 14px var(--fb);background:none;border:0;color:var(--hand);cursor:pointer;min-height:40px;padding:4px 0 0 21px;text-decoration:underline}
+.why{margin:6px 0 0 21px;padding:10px 12px;background:var(--chip);border-radius:10px;font-size:15px}
+.why dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:6px 0}.why dt{color:var(--muted)}.why dd{margin:0;font-weight:600}
+.warns{margin:0 0 12px}.warn{display:flex;gap:10px;padding:10px 12px;border-radius:12px;background:light-dark(#fde7f1,#3a1428);margin:6px 0}.warn.info{background:light-dark(#fff1de,#3a2810)}.warn .led{margin-top:6px}.warn p{margin:2px 0 0}
+.kv{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0}.kv>span:first-child{flex:1}.kv b{font:700 24px/1 var(--fd)}
+.gauge{position:relative;height:12px;background:var(--chip);border-radius:6px;margin:4px 0 14px}.gauge i{display:block;height:100%;background:var(--hand);border-radius:6px}.gauge i.over{background:var(--finish)}
+.gauge b{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);border-radius:2px;transform:translateX(-1px)}.gauge b.lim{background:var(--finish)}
+.meter{height:8px;background:var(--chip);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--start)}
+.goal{padding:6px 0 4px;border-bottom:1px solid var(--line)}
+.empty{color:var(--muted);padding:10px 0}.empty-day p{color:var(--muted)}
+.note{margin-top:12px}
+.types .chip{min-width:72px}
+.stepper{display:inline-flex;align-items:center;gap:4px}.stepper .btn{min-width:44px;padding:0 10px}.num-mid{width:72px;text-align:center;font:700 20px var(--fd)}b.num-mid{display:inline-block}
+.rpe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
+.rpe button{min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:700 22px var(--fd);cursor:pointer}
+.rpe button.on{background:var(--on);color:var(--onink);border-color:var(--on)}.rpe.sm button{min-height:40px;font-size:18px}
+.grades{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin:12px 0}
+.grade{min-height:54px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:700 24px var(--fd);cursor:pointer}
+.grade.near{border:2.5px solid var(--ink)}.grade:active{background:var(--hand);color:#fff}
+.climbs{list-style:none;margin:0;padding:0}.climbs li{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line)}.climbs .ctl{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:nowrap}.climbs .num-mid{width:44px}.climbs .chip{min-width:96px}
+.climbs .g{font:700 24px var(--fd);min-width:58px}
+.setrow{border-top:1px solid var(--line);padding:10px 0}.setrow .field{margin:4px 0}.setrow .field>span{font-size:13px}
+.bench{border-top:1px solid var(--line);padding:10px 0}
+.plan-note{border-color:var(--start)}
+.savebar{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--bg);padding:10px 0;display:grid;gap:8px;grid-template-columns:1fr;z-index:2}
+@media(min-width:600px){.savebar{grid-template-columns:2fr repeat(3,auto)}}
+.conflict{border:2px solid var(--foot)}
+.weeknav{display:flex;align-items:center;gap:10px;margin:14px 0 6px}.weeknav>div{flex:1;display:grid;text-align:center}
+.compl b{font:700 22px var(--fd)}
+.days{list-style:none;padding:0;margin:0}.days>li{border-top:1px solid var(--line);padding:8px 0}.days>li.today .day-h strong{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+.day-h{display:flex;align-items:center;gap:10px}.day-h strong{flex:1}
+.plan-s{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;cursor:pointer;min-height:52px}
+.plan-s small{display:block}
+.blocks,.tpls{list-style:none;padding:0;margin:0}.blocks li.on .plan-s{border:2px solid var(--ink)}
+.tpls li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.tpls li small{display:block}.tpls li.off{opacity:.55}
+.tpls.pick li{padding:0;border:0}
+.pyr{margin:10px 0}.pr{display:grid;grid-template-columns:62px minmax(0,1fr) 54px;align-items:center;gap:10px;margin:5px 0}
+.pr .g{font:700 20px var(--fd)}.pr .bars{display:flex;height:22px;background:var(--chip);border-radius:6px;overflow:hidden}.pr .s{background:var(--hand)}.pr .f{background:light-dark(#b9d4f4,#26476e)}.pr .n{text-align:right;font:700 18px var(--fd)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px;margin:12px 0}
+.figs>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid}.figs b{font:700 30px/1.1 var(--fd)}.figs span,.figs small{color:var(--muted);font-size:14px}
+.headline{font:600 20px/1.35 var(--fb);max-width:60ch}
+.plain{list-style:none;padding:0;margin:0 0 10px}.plain li{padding:6px 0;border-top:1px solid var(--line)}
+.legend-l{list-style:none;padding:0;margin:6px 0;font-size:14px}.legend-l li{display:flex;gap:8px;align-items:center;margin:3px 0}
+.sw{width:14px;height:4px;border-radius:2px;display:inline-block}.sw.s0{background:var(--hand)}.sw.s1{background:var(--finish)}.sw.s2{background:var(--foot)}.sw.s3{background:var(--start)}
+.avail{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}.avail>span{width:40px;font-weight:600}.avail .row{margin:6px 0;gap:6px}.avail .chip{min-width:52px;padding:6px 10px}
+.runs{list-style:none;padding:0}.runs li{border-top:1px solid var(--line);padding:8px 0}.runs li.off{opacity:.55}
+.fig{position:relative;min-height:200px;margin:6px 0}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg .bar{fill:var(--hand)}svg .bar.hi{fill:var(--finish)}svg .avg{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:5 4}
+svg .grid{stroke:var(--line);stroke-width:1}svg .tick{fill:var(--muted);font:12px var(--fb)}svg .vline{stroke:var(--muted);stroke-dasharray:3 4}
+svg .ln{fill:none;stroke-width:2.5}svg .pt{fill:var(--card);stroke-width:2.5}
+svg .s0{stroke:var(--hand)}svg .s1{stroke:var(--finish)}svg .s2{stroke:var(--foot)}svg .s3{stroke:var(--start)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 14px}th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:6px 8px 6px 0;border-bottom:1.5px solid var(--line)}
+td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}tr.miss td{color:var(--foot)}
+.thr input{width:84px;min-height:40px}
+.nav{position:fixed;left:0;right:0;bottom:0;max-width:760px;margin:0 auto;border-radius:16px 16px 0 0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px max(2vw,6px) calc(4px + env(safe-area-inset-bottom))}
+.nav:empty{display:none}
+.tab{display:grid;justify-items:center;gap:2px;font:600 12px var(--fb);color:var(--muted);background:none;border:0;min-height:56px;padding:6px 0;cursor:pointer;border-radius:10px}
+.tab svg{width:24px;height:24px}.tab.on{color:var(--ink)}.tab.on svg{color:var(--hand)}
+#sheet{position:fixed;inset:0;z-index:10}.scrim{position:absolute;inset:0;background:rgba(10,10,12,.45)}
+.sheet-card{position:absolute;left:0;right:0;bottom:0;max-height:90vh;display:flex;flex-direction:column;background:var(--bg);border-radius:18px 18px 0 0;max-width:680px;margin:0 auto;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.sheet-h{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}.sheet-h h2{flex:1;margin:0}
+.sheet-body{overflow-y:auto;padding:4px 16px calc(24px + env(safe-area-inset-bottom))}
+@media(min-width:760px){.sheet-card{top:6vh;bottom:auto;border-radius:18px}}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--on);color:var(--onink);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:min(92vw,520px);text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}.sync .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.sync.ok .dot{background:var(--start)}.sync.warn{color:var(--foot)}
+.setup .card h2{margin-bottom:6px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:13px;white-space:normal}.stack td:empty{display:none}}
+
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="6" fill="#e7cfa2"/><circle cx="10" cy="10" r="3" fill="#12a14b"/><circle cx="22" cy="10" r="3" fill="#1677e0"/><circle cx="10" cy="22" r="3" fill="#ee8600"/><circle cx="22" cy="22" r="3" fill="#d4177a"/></svg><span><span class="long">Climbing </span>Training Tracker</span></div>
+  <div id="sync"></div>
+  <button type="button" class="icon-btn" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</header>
+<main id="view"><section class="band"><p class="lead">Loading your training log…</p></section></main>
+<nav id="nav" class="nav" aria-label="Sections"></nav>
+<div id="sheet" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>window.__PLATFORM = 'pages';</script>
+<script>
+/* Climbing tracker: pure logic. No DOM. Runs in the browser and in Node tests. */
+(function (root) {
+'use strict';
+const L = {};
+
+/* ---------- dates (local, date-only strings YYYY-MM-DD) ---------- */
+const pad = n => String(n).padStart(2, '0');
+L.fmtD = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+L.parseD = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+L.today = () => L.fmtD(new Date());
+L.addDays = (s, n) => { const d = L.parseD(s); d.setDate(d.getDate() + n); return L.fmtD(d); };
+L.diffDays = (a, b) => Math.round((L.parseD(b) - L.parseD(a)) / 864e5);
+L.weekStart = s => { const d = L.parseD(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return L.fmtD(d); };
+L.dow = s => (L.parseD(s).getDay() + 6) % 7; // 0 = Monday
+L.DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+L.uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+L.nowISO = () => new Date().toISOString();
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const r1 = x => Math.round(x * 10) / 10;
+
+/* ---------- thresholds and their sources (NFR-06) ---------- */
+L.SOURCES = {
+  foster: { label: 'Foster et al. 2001; Haddad et al. 2017 review', url: 'https://www.frontiersin.org/articles/10.3389/fnins.2017.00612/full', strength: 'Strong' },
+  gabbett: { label: 'Gabbett 2016, BJSM 50:273', url: 'https://bjsm.bmj.com/content/50/5/273.abstract', strength: 'Contested (see Impellizzeri et al. 2021)' },
+  impellizzeri: { label: 'Impellizzeri et al. 2021, Sports Med 51:581', url: 'https://doi.org/10.1007/s40279-020-01378-6', strength: 'Critique of the ratio' },
+  magnusson: { label: 'Magnusson, Langberg & Kjaer 2010, Nat Rev Rheumatol', url: 'https://www.nature.com/nrrheum/journal/v6/n5/full/nrrheum.2010.43.html', strength: 'Moderate (leg tendons, not pulleys)' },
+  practice: { label: 'Coaching practice: Olympics.com; Climbing.com', url: 'https://olympics.com/en/news/sport-climbing-training-regime-schedule-recovery-mental-strength-gym', strength: 'Low (practice, not research)' },
+  rogerson: { label: 'Rogerson et al. 2024, Sports Med Open 10:26', url: 'https://link.springer.com/article/10.1186/s40798-024-00691-y', strength: 'Low to moderate (strength sports)' },
+  silbernagel: { label: 'Silbernagel et al. 2007 pain-monitoring model; Sprague et al. 2021', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7905015', strength: 'Moderate (tendon rehab, not fingers)' },
+  nhs: { label: 'NHS: joint pain', url: 'https://www.nhs.uk/conditions/joint-pain/', strength: 'Public-health guidance' },
+  acsm: { label: 'ACSM 2009 position stand, MSSE 41:687', url: 'https://pubmed.ncbi.nlm.nih.gov/19204579/', strength: 'Moderate (general strength)' },
+  design: { label: 'Design choice (no published source)', url: '', strength: 'None' }
+};
+L.THRESHOLDS = [
+  { key: 'spikeRatio', label: 'Weekly load spike ratio', def: 1.3, step: 0.05, unit: '×', req: 'LOAD-02', src: 'gabbett' },
+  { key: 'fingerSpikeRatio', label: 'Finger-load spike ratio', def: 1.3, step: 0.05, unit: '×', req: 'LOAD-03', src: 'design' },
+  { key: 'nearLimitWeight', label: 'Finger-load units per near-limit attempt', def: 10, step: 1, unit: 's', req: 'LOAD-03', src: 'design' },
+  { key: 'maxConsecutive', label: 'Max consecutive climbing days', def: 2, step: 1, unit: 'days', req: 'LOAD-04', src: 'practice' },
+  { key: 'fingerGapH', label: 'Min gap between hard finger sessions', def: 48, step: 6, unit: 'h', req: 'LOAD-05', src: 'magnusson' },
+  { key: 'hardRpe', label: 'RPE that makes a finger session "hard"', def: 7, step: 1, unit: 'RPE', req: 'LOAD-05', src: 'design' },
+  { key: 'painHigh', label: 'Pain level that raises a flag (above)', def: 5, step: 1, unit: '/10', req: 'INJ-02', src: 'silbernagel' },
+  { key: 'painDays', label: 'Pain lasting longer than', def: 14, step: 1, unit: 'days', req: 'INJ-02', src: 'nhs' },
+  { key: 'painRiseN', label: 'Rising entries in a row', def: 3, step: 1, unit: 'entries', req: 'INJ-02', src: 'silbernagel' },
+  { key: 'deloadWeeks', label: 'Suggest deload after loading weeks', def: 4, step: 1, unit: 'weeks', req: 'LOAD-07', src: 'rogerson' },
+  { key: 'consistentN', label: 'Sends needed for a consistent grade', def: 3, step: 1, unit: 'sends', req: 'PROG-04', src: 'design' },
+  { key: 'flatBand', label: 'Benchmark "flat" band', def: 2, step: 0.5, unit: '±%', req: 'INS-02', src: 'design' }
+];
+L.defaultThresholds = () => Object.fromEntries(L.THRESHOLDS.map(t => [t.key, t.def]));
+L.T = state => Object.assign(L.defaultThresholds(), (state.profile && state.profile.thresholds) || {});
+
+/* ---------- grades (PRF-04) ---------- */
+const FONT = ['3', '4', '4+', '5', '5+', '6A', '6A+', '6B', '6B+', '6C', '6C+', '7A', '7A+', '7B', '7B+', '7C', '7C+', '8A', '8A+', '8B', '8B+', '8C', '8C+', '9A'];
+const V_OF_FONT = [-1, 0, 0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+const FONT_RANGE = { '-1': '3', 0: '4/4+', 1: '5', 2: '5+', 3: '6A/6A+', 4: '6B/6B+', 5: '6C/6C+', 6: '7A', 7: '7A+', 8: '7B/7B+', 9: '7C', 10: '7C+', 11: '8A', 12: '8A+', 13: '8B', 14: '8B+', 15: '8C', 16: '8C+', 17: '9A' };
+L.FONT = FONT;
+L.V_GRADES = Array.from({ length: 19 }, (_, i) => i - 1);
+L.vLabel = v => v == null ? '–' : v < 0 ? 'VB' : 'V' + v;
+L.gradeV = (grade, scale) => {
+  if (grade == null) return null;
+  const g = String(grade).trim().toUpperCase();
+  if (scale === 'V' || /^V/.test(g)) {
+    if (g === 'VB') return -1;
+    const m = g.match(/^V(\d{1,2})/); return m ? +m[1] : null;
+  }
+  const i = FONT.indexOf(g); return i < 0 ? null : V_OF_FONT[i];
+};
+L.displayGrade = (grade, scale, disp) => {
+  if (!grade) return '–';
+  if (scale === disp) return disp === 'Font' ? String(grade).toUpperCase() : grade;
+  const v = L.gradeV(grade, scale);
+  if (v == null) return grade;
+  return disp === 'V' ? L.vLabel(v) : FONT_RANGE[v];
+};
+L.vToDisplay = (v, disp) => v == null ? '–' : disp === 'Font' ? FONT_RANGE[v] : L.vLabel(v);
+L.gradeChoices = scale => scale === 'Font' ? FONT.slice(1) : L.V_GRADES.map(L.vLabel);
+// Route scales: approximate equivalence table, used once sport climbing arrives (v2).
+L.ROUTES = [['5a', '5.8', '5+'], ['5b', '5.9', '6-'], ['5c', '5.10a', '6'], ['6a', '5.10a', '6+'], ['6a+', '5.10b', '7-'], ['6b', '5.10c', '7'], ['6b+', '5.10d', '7+'], ['6c', '5.11a', '7+/8-'], ['6c+', '5.11b', '8-'], ['7a', '5.11d', '8'], ['7a+', '5.12a', '8+'], ['7b', '5.12b', '8+/9-'], ['7b+', '5.12c', '9-'], ['7c', '5.12d', '9'], ['7c+', '5.13a', '9+'], ['8a', '5.13b', '9+/10-'], ['8a+', '5.13c', '10-'], ['8b', '5.13d', '10'], ['8b+', '5.14a', '10+'], ['8c', '5.14b', '10+/11-'], ['8c+', '5.14c', '11-'], ['9a', '5.14d', '11']];
+const RCOL = { French: 0, YDS: 1, UIAA: 2 };
+L.convertRoute = (grade, from, to) => { const row = L.ROUTES.find(r => r[RCOL[from]].toLowerCase() === String(grade).toLowerCase()); return row ? row[RCOL[to]] : null; };
+
+/* ---------- catalogues ---------- */
+L.TYPES = [
+  { id: 'bouldering', label: 'Boulder', climb: true },
+  { id: 'board', label: 'Board', climb: true },
+  { id: 'hangboard', label: 'Hangboard', climb: true },
+  { id: 'strength', label: 'Strength' },
+  { id: 'running', label: 'Run' },
+  { id: 'mobility', label: 'Mobility' },
+  { id: 'benchmark', label: 'Benchmark', climb: true },
+  { id: 'routes', label: 'Routes', climb: true },
+  { id: 'rest', label: 'Rest' }
+];
+L.typeLabel = id => (L.TYPES.find(t => t.id === id) || { label: id }).label;
+L.isClimbDay = type => !!(L.TYPES.find(t => t.id === type) || {}).climb;
+L.STYLES = ['flash', 'redpoint', 'repeat', 'onsight', 'attempt'];
+L.ANGLES = ['slab', 'vertical', '20°', '30°', '40°', '45°+', 'roof'];
+L.HOLDS = ['crimps', 'slopers', 'pinches', 'pockets', 'jugs'];
+L.MOVES = ['crimpy', 'dynamic', 'compression', 'slab', 'technical', 'powerful'];
+L.GRIPS = ['half crimp', 'open hand', 'full crimp', 'pinch'];
+L.SKIP_REASONS = ['fatigue', 'pain', 'time', 'weather', 'other'];
+L.FOCI = [
+  { id: 'base', label: 'Base' }, { id: 'strength', label: 'Strength' }, { id: 'power', label: 'Power' },
+  { id: 'powerEndurance', label: 'Power endurance' }, { id: 'performance', label: 'Performance' }, { id: 'rest', label: 'Rest' }
+];
+L.focusLabel = id => (L.FOCI.find(f => f.id === id) || { label: id }).label;
+L.PAIN_SITES = ['finger', 'wrist', 'elbow', 'shoulder', 'other'];
+L.FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'];
+L.FINGER_AREAS = ['A1 (palm)', 'A2', 'A3/PIP joint', 'A4', 'DIP joint', 'tendon', 'not sure'];
+
+L.BENCH = [
+  { id: 'maxhang', name: 'Max hang', unit: 'kg added', bw: true, requires: ['hangboard'], protocol: '10 s hang, 20 mm edge, half crimp, both hands. Best of 3 after a full warm-up. Negative = assisted.' },
+  { id: 'pullup', name: 'Max weighted pull-up', unit: 'kg added', bw: true, requires: ['pullupBar'], protocol: 'One full rep, dead hang to chin over bar. Best of 3, 3 min rest.' },
+  { id: 'lever', name: 'Front lever', unit: 'level', bw: false, requires: ['pullupBar'], protocol: 'Hold 5 s. Level 1 tuck, 2 advanced tuck, 3 one leg, 4 straddle, 5 full.' },
+  { id: 'repeaters', name: 'Finger endurance', unit: 'reps', bw: false, requires: ['hangboard'], protocol: '7 s on / 3 s off at bodyweight, 20 mm, half crimp, until failure.' },
+  { id: 'maxmove', name: 'Max-distance move', unit: 'cm', bw: false, requires: [], protocol: 'Same start jugs each time; reach-and-catch the furthest marked hold; record the distance in cm.' },
+  { id: 'highstep', name: 'Hip mobility: high step', unit: 'cm', bw: false, requires: [], protocol: 'Face the wall, toes 30 cm out; highest foothold you can stand up on without hands, in cm from the floor.' }
+];
+L.bench = id => L.BENCH.find(b => b.id === id);
+
+/* Built-in session templates (PLAN-02). requires = equipment keys from the profile (PRF-01). */
+L.BUILTIN_TEMPLATES = [
+  { id: 'bt_maxhang', name: 'Max hangs', type: 'hangboard', focus: ['strength', 'power'], requires: ['hangboard'], durationMin: 45, rpe: 8, finger: true,
+    warmup: '10 min pulse raiser, then 6–8 progressive hangs on a big edge', cooldown: 'Forearm and shoulder stretches, 5 min',
+    items: [{ kind: 'hang', name: 'Max hang', sets: 5, reps: 1, hangS: 10, edgeMm: 20, grip: 'half crimp', addedKg: 0, restRepS: 0, restSetS: 180 },
+      { kind: 'ex', name: 'Scapular pull-up', sets: 2, reps: 8, loadKg: 0 }] },
+  { id: 'bt_repeaters', name: 'Repeaters', type: 'hangboard', focus: ['base', 'powerEndurance'], requires: ['hangboard'], durationMin: 40, rpe: 7, finger: true,
+    warmup: '10 min pulse raiser, then progressive hangs', cooldown: 'Easy stretching, 5 min',
+    items: [{ kind: 'hang', name: 'Repeaters 7:3', sets: 3, reps: 6, hangS: 7, edgeMm: 20, grip: 'half crimp', addedKg: 0, restRepS: 3, restSetS: 180 }] },
+  { id: 'bt_limit', name: 'Limit bouldering', type: 'bouldering', focus: ['strength', 'power', 'performance'], requires: [], durationMin: 90, rpe: 8, finger: true,
+    warmup: '15 min easy climbing, building to 2 grades below limit', cooldown: '10 min easy traverse, then stretches',
+    items: [{ kind: 'climb', name: 'Limit problems', count: 6, note: '3–5 tries each, full rest between', limit: true }] },
+  { id: 'bt_board', name: 'Board session', type: 'board', focus: ['power', 'strength', 'performance'], requires: ['board'], durationMin: 75, rpe: 8, finger: true,
+    warmup: '15 min easy climbing, then 4 board warm-up problems', cooldown: '5 min easy climbing, stretches',
+    items: [{ kind: 'climb', name: 'Board problems near limit', count: 8, note: 'Stop when moves get sloppy', limit: true }] },
+  { id: 'bt_volume', name: 'Volume and technique', type: 'bouldering', focus: ['base', 'rest'], requires: [], durationMin: 90, rpe: 5, finger: false,
+    warmup: '10 min easy climbing', cooldown: 'Stretches, 5 min',
+    items: [{ kind: 'climb', name: 'Problems 2–3 grades below limit', count: 20, note: 'Quiet feet, flow', limit: false }] },
+  { id: 'bt_4x4', name: '4×4 power endurance', type: 'bouldering', focus: ['powerEndurance'], requires: [], durationMin: 60, rpe: 8, finger: true,
+    warmup: '15 min easy climbing', cooldown: '10 min easy traverse',
+    items: [{ kind: 'climb', name: '4×4 circuits', count: 16, note: '4 problems back to back, 4 rounds, 3 min rest', limit: false }] },
+  { id: 'bt_strength', name: 'Pull and push strength', type: 'strength', focus: ['base', 'strength', 'power'], requires: ['pullupBar'], durationMin: 50, rpe: 7, finger: false,
+    warmup: '5 min band work and scapular activation', cooldown: 'Shoulder stretches',
+    items: [{ kind: 'ex', name: 'Weighted pull-up', sets: 4, reps: 3, loadKg: 0 }, { kind: 'ex', name: 'Push-up', sets: 3, reps: 10, loadKg: 0 },
+      { kind: 'ex', name: 'Shoulder external rotation', sets: 3, reps: 12, loadKg: 0 }, { kind: 'ex', name: 'Front lever hold (s)', sets: 3, reps: 5, loadKg: 0 }] },
+  { id: 'bt_run', name: 'Easy run', type: 'running', focus: ['base', 'strength', 'power', 'powerEndurance', 'performance', 'rest'], requires: [], durationMin: 30, rpe: 4, finger: false,
+    warmup: '5 min brisk walk', cooldown: 'Calf and hip stretches', items: [{ kind: 'run', name: 'Easy run, conversational pace', min: 30 }] },
+  { id: 'bt_mobility', name: 'Mobility and prehab', type: 'mobility', focus: ['base', 'strength', 'power', 'powerEndurance', 'performance', 'rest'], requires: [], durationMin: 25, rpe: 3, finger: false,
+    warmup: '', cooldown: '', items: [{ kind: 'ex', name: 'Hip openers (frog, pigeon)', sets: 2, reps: 60, loadKg: 0 }, { kind: 'ex', name: 'Finger extensor band', sets: 3, reps: 20, loadKg: 0 },
+      { kind: 'ex', name: 'Reverse wrist curl', sets: 2, reps: 15, loadKg: 0 }] },
+  { id: 'bt_battery', name: 'Benchmark battery', type: 'benchmark', focus: [], requires: [], durationMin: 90, rpe: 8, finger: true,
+    warmup: 'Full 20 min warm-up, same routine every test', cooldown: 'Easy stretches', items: [{ kind: 'bench', name: 'Run every benchmark your equipment allows' }] }
+];
+L.FOCUS_MIX = {
+  base: ['bt_volume', 'bt_repeaters', 'bt_strength', 'bt_run', 'bt_mobility', 'bt_volume'],
+  strength: ['bt_maxhang', 'bt_limit', 'bt_strength', 'bt_run', 'bt_mobility', 'bt_volume'],
+  power: ['bt_board', 'bt_limit', 'bt_maxhang', 'bt_mobility', 'bt_run', 'bt_strength'],
+  powerEndurance: ['bt_4x4', 'bt_repeaters', 'bt_limit', 'bt_run', 'bt_mobility'],
+  performance: ['bt_limit', 'bt_board', 'bt_mobility', 'bt_run'],
+  rest: ['bt_mobility', 'bt_run', 'bt_volume']
+};
+L.hasEquipment = (profile, req) => { const eq = (profile && profile.equipment) || {}; return (req || []).every(k => k === 'board' ? eq.board && eq.board !== 'none' : !!eq[k]); };
+L.templates = state => [...L.BUILTIN_TEMPLATES, ...(state.templates || [])];
+L.templatesFor = state => L.templates(state).filter(t => L.hasEquipment(state.profile, t.requires));
+L.templateById = (state, id) => L.templates(state).find(t => t.id === id);
+
+/* ---------- sessions, load (LOAD-01..03) ---------- */
+L.isDone = s => s.status === 'done' || s.status === 'modified';
+L.sessionLoad = s => L.isDone(s) ? (+s.rpe || 0) * (+s.durationMin || 0) : 0;
+L.plannedLoad = s => s.planned ? (+s.planned.rpe || 0) * (+s.planned.durationMin || 0) : 0;
+L.sorted = state => (state.sessions || []).slice().sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+
+// Limit grade as of a date: hardest send in the previous 56 days, else the profile's stated limit, else hardest ever attempted.
+L.limitV = (state, asOf) => {
+  const from = L.addDays(asOf, -56); let best = null, tried = null;
+  for (const s of state.sessions || []) {
+    if (!L.isDone(s) || s.date > asOf) continue;
+    for (const c of s.climbs || []) {
+      const v = L.gradeV(c.grade, c.scale); if (v == null) continue;
+      if (tried == null || v > tried) tried = v;
+      if (c.sent && s.date >= from && (best == null || v > best)) best = v;
+    }
+  }
+  if (best != null) return { v: best, basis: 'hardest send in the last 8 weeks' };
+  const p = state.profile && state.profile.limitV;
+  if (p != null && p !== '') return { v: +p, basis: 'limit grade set in your profile' };
+  if (tried != null) return { v: tried, basis: 'hardest grade attempted' };
+  return { v: null, basis: 'no climbs logged yet' };
+};
+L.sessionFinger = (state, s, T) => {
+  T = T || L.T(state);
+  const lim = L.limitV(state, s.date);
+  let tut = 0, near = 0;
+  if (L.isDone(s)) {
+    for (const x of s.sets || []) if (x.kind === 'hang') tut += (+x.sets || 1) * (+x.reps || 1) * (+x.hangS || 0);
+    for (const b of s.bench || []) if (b.testId === 'maxhang') tut += 10 * 3; else if (b.testId === 'repeaters') tut += 7 * (+b.value || 0);
+    if (lim.v != null) for (const c of s.climbs || []) { const v = L.gradeV(c.grade, c.scale); if (v != null && v >= lim.v - 1) near += Math.max(1, +c.attempts || 1); }
+  } else if (s.planned) {
+    for (const it of s.planned.items || []) {
+      if (it.kind === 'hang') tut += (+it.sets || 1) * (+it.reps || 1) * (+it.hangS || 0);
+      if (it.kind === 'climb' && it.limit) near += +it.count || 0;
+    }
+  }
+  return { tut, near, total: tut + T.nearLimitWeight * near, limit: lim };
+};
+L.isHardFinger = (state, s, T) => {
+  T = T || L.T(state);
+  if (s.status === 'skipped') return false;
+  if (L.isDone(s)) return (+s.rpe || 0) >= T.hardRpe && L.sessionFinger(state, s, T).total > 0;
+  return !!(s.planned && s.planned.finger && (+s.planned.rpe || 0) >= T.hardRpe);
+};
+
+L.weekTotals = (state, ws, T) => {
+  T = T || L.T(state); const we = L.addDays(ws, 6); let load = 0, finger = 0, tut = 0, near = 0, n = 0;
+  for (const s of state.sessions || []) {
+    if (s.date < ws || s.date > we || !L.isDone(s)) continue;
+    n++; load += L.sessionLoad(s); const f = L.sessionFinger(state, s, T); finger += f.total; tut += f.tut; near += f.near;
+  }
+  return { ws, load, finger, tut, near, n };
+};
+L.firstWeek = state => { const d = (state.sessions || []).filter(L.isDone).map(s => s.date).sort()[0]; return d ? L.weekStart(d) : null; };
+// LOAD-02 / LOAD-03: compare a week with the mean of up to 4 previous weeks (only weeks since logging began). Needs 2+ baseline weeks.
+L.weekCheck = (state, ws, T) => {
+  T = T || L.T(state); const cur = L.weekTotals(state, ws, T); const fw = L.firstWeek(state);
+  const base = [];
+  for (let i = 1; i <= 4; i++) { const w = L.addDays(ws, -7 * i); if (fw && w >= fw) base.push(L.weekTotals(state, w, T)); }
+  const out = { ...cur, baseWeeks: base.length, chronic: null, ratio: null, fChronic: null, fRatio: null, spike: false, fSpike: false };
+  if (base.length < 2) return out;
+  out.chronic = mean(base.map(b => b.load)); out.fChronic = mean(base.map(b => b.finger));
+  if (out.chronic > 0) { out.ratio = cur.load / out.chronic; out.spike = out.ratio >= T.spikeRatio; }
+  if (out.fChronic > 0) { out.fRatio = cur.finger / out.fChronic; out.fSpike = out.fRatio >= T.fingerSpikeRatio; }
+  else if (cur.finger > 0 && base.length >= 2) { out.fRatio = Infinity; out.fSpike = true; }
+  return out;
+};
+L.weeklySeries = (state, endWs, n, T) => { const out = []; for (let i = n - 1; i >= 0; i--) out.push(L.weekCheck(state, L.addDays(endWs, -7 * i), T)); return out; };
+
+/* ---------- spacing checks (LOAD-04, LOAD-05, PLAN-03) ---------- */
+L.climbDays = (state, { includePlanned = false, excludeId = null } = {}) => {
+  const set = new Set();
+  for (const s of state.sessions || []) {
+    if (s.id === excludeId || !L.isClimbDay(s.type)) continue;
+    if (L.isDone(s) || (includePlanned && s.status === 'planned')) set.add(s.date);
+  }
+  return set;
+};
+L.streakThrough = (set, date) => { // length of the run of consecutive days containing date (date counted as included)
+  let n = 1, d = L.addDays(date, -1); while (set.has(d)) { n++; d = L.addDays(d, -1); }
+  d = L.addDays(date, 1); while (set.has(d)) { n++; d = L.addDays(d, 1); } return n;
+};
+L.streakEnding = (set, date) => { let n = 0, d = date; while (set.has(d)) { n++; d = L.addDays(d, -1); } return n; };
+const stamp = s => L.parseD(s.date).getTime() + (s.time ? (+s.time.slice(0, 2) * 60 + +s.time.slice(3, 5)) : 12 * 60) * 6e4;
+L.gapHours = (a, b) => Math.abs(stamp(a) - stamp(b)) / 36e5;
+// Warnings for putting session-like `s` on `date` (used when scheduling, moving and logging).
+L.checkPlacement = (state, s, date, T) => {
+  T = T || L.T(state); const out = []; const cand = { ...s, date };
+  if (L.isClimbDay(s.type)) {
+    const set = L.climbDays(state, { includePlanned: true, excludeId: s.id });
+    const run = L.streakThrough(set, date);
+    if (run > T.maxConsecutive) out.push({ req: 'LOAD-04', src: 'practice', msg: `${run} climbing days in a row (limit ${T.maxConsecutive})`,
+      why: `Climbing, board, hangboard and benchmark days are counted as climbing days, planned or done. Putting this session on ${date} makes a run of ${run} consecutive days, above your limit of ${T.maxConsecutive}.` });
+  }
+  if (L.isHardFinger(state, cand, T)) {
+    for (const o of state.sessions || []) {
+      if (o.id === s.id || o.status === 'skipped' || !L.isHardFinger(state, o, T)) continue;
+      const h = L.gapHours(cand, o);
+      if (h < T.fingerGapH) out.push({ req: 'LOAD-05', src: 'magnusson', msg: `Only ${Math.round(h)} h after another hard finger session`,
+        why: `${o.date} (${o.templateName || L.typeLabel(o.type)}) and this session both load the fingers at RPE ${T.hardRpe}+. The gap is ${Math.round(h)} h; your minimum is ${T.fingerGapH} h.` });
+    }
+  }
+  const avail = state.profile && state.profile.availability; const mins = avail ? +avail[L.dow(date)] || 0 : null;
+  const dur = s.planned ? s.planned.durationMin : s.durationMin;
+  if (mins != null && dur && mins < dur) out.push({ req: 'PLAN-03', src: 'design', info: true, msg: mins ? `Only ${mins} min available on ${L.DOW[L.dow(date)]}` : `${L.DOW[L.dow(date)]} is marked unavailable`,
+    why: `Your weekly availability allows ${mins} min on ${L.DOW[L.dow(date)]}; this session is planned at ${dur} min.` });
+  return out;
+};
+
+/* ---------- pain (INJ-01, INJ-02) ---------- */
+L.siteKey = p => [p.site, p.side || '', p.finger || '', p.area || ''].join('|');
+L.siteLabel = p => {
+  const side = p.side === 'L' ? 'Left' : p.side === 'R' ? 'Right' : '';
+  if (p.site === 'finger') return `${side} ${p.finger || ''} finger${p.area ? ', ' + p.area : ''}`.trim();
+  return `${side} ${p.site === 'other' ? (p.other || 'other') : p.site}`.trim();
+};
+L.painBySite = state => {
+  const m = new Map();
+  for (const p of (state.pain || []).slice().sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))) {
+    const k = L.siteKey(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p);
+  }
+  return m;
+};
+L.painFlags = (state, today, T) => {
+  T = T || L.T(state); const out = []; const sessions = state.sessions || [];
+  for (const [k, all] of L.painBySite(state)) {
+    const list = all.filter(p => p.date <= today); if (!list.length) continue;
+    const last = list[list.length - 1]; const label = L.siteLabel(last);
+    if (+last.severity <= 0 || L.diffDays(last.date, today) > T.painDays) continue; // resolved or stale
+    const advice = 'Consider seeing a physio or doctor. This tracker does not diagnose injuries.';
+    if (+last.severity > T.painHigh) out.push({ id: 'painHigh|' + k, req: 'INJ-02', src: 'silbernagel', level: 'warn', title: `${label}: pain ${last.severity}/10`,
+      msg: advice, why: `Latest entry on ${last.date} is ${last.severity}/10, above your flag level of ${T.painHigh}/10.`, data: [['Latest', `${last.severity}/10 on ${last.date}`]] });
+    const n = T.painRiseN; const tail = list.slice(-n);
+    let rising = tail.length === n && tail.every((p, i) => i === 0 || +p.severity > +tail[i - 1].severity);
+    const wk = list.filter(p => L.diffDays(p.date, today) < 7).map(p => +p.severity), prev = list.filter(p => { const d = L.diffDays(p.date, today); return d >= 7 && d < 14; }).map(p => +p.severity);
+    const wow = wk.length && prev.length ? mean(wk) - mean(prev) : 0;
+    if (rising || wow >= 1) out.push({ id: 'painRise|' + k, req: 'INJ-02', src: 'silbernagel', level: 'warn', title: `${label}: pain is rising`, msg: advice,
+      why: rising ? `The last ${n} entries rose each time: ${tail.map(p => p.severity).join(' → ')}.` : `Average this week ${r1(mean(wk))}/10 vs ${r1(mean(prev))}/10 the week before (+${r1(wow)}).`,
+      data: tail.map(p => [p.date, `${p.severity}/10`]) });
+    let start = 0; for (let i = list.length - 1; i >= 0; i--) if (+list[i].severity <= 0) { start = i + 1; break; }
+    const ep = list.slice(start); const onset = ep.map(p => p.onset || p.date).sort()[0];
+    const days = L.diffDays(onset, today);
+    if (days > T.painDays) out.push({ id: 'painLong|' + k, req: 'INJ-02', src: 'nhs', level: 'warn', title: `${label}: pain for ${days} days`, msg: advice,
+      why: `Pain at this site has been logged above 0 since ${onset} (${days} days), longer than your limit of ${T.painDays} days.`, data: [['Since', onset], ['Entries', String(ep.length)]] });
+    // Not settled: pain the day after a session higher than the last reading before that session
+    for (const p of list) {
+      if (L.diffDays(p.date, today) > 7) continue;
+      const sess = sessions.find(s => L.isDone(s) && s.date === L.addDays(p.date, -1) && L.isClimbDay(s.type));
+      if (!sess) continue;
+      const before = list.filter(q => q.date < sess.date || (q.date === sess.date && q.sessionId !== sess.id && (q.createdAt || '') < (sess.createdAt || ''))).pop();
+      const base = before ? +before.severity : 0;
+      if (+p.severity > base && +p.severity > 2) { out.push({ id: 'painMorning|' + k + p.date, req: 'INJ-02', src: 'silbernagel', level: 'warn', title: `${label}: not settled the day after training`, msg: advice,
+        why: `Pain on ${p.date} (${p.severity}/10) was higher than before the ${sess.date} session (${base}/10). The pain-monitoring model expects pain back to baseline by the next morning.`, data: [['Before', `${base}/10`], ['Next day', `${p.severity}/10`]] }); break; }
+    }
+  }
+  return out;
+};
+
+/* ---------- all current flags (INS-03: each has a why) ---------- */
+L.flags = (state, today, T) => {
+  T = T || L.T(state); today = today || L.today(); const out = [];
+  const ws = L.weekStart(today); const wc = L.weekCheck(state, ws, T);
+  if (wc.spike) out.push({ id: 'spike|' + ws, req: 'LOAD-02', src: 'gabbett', level: 'warn', title: `Load is ${r1(wc.ratio)}× your 4-week average`,
+    msg: 'Check the week: is the jump planned? A flag is a prompt, not a verdict.',
+    why: `This week's load so far is ${Math.round(wc.load)} (RPE × minutes). The mean of the previous ${wc.baseWeeks} weeks is ${Math.round(wc.chronic)}. Your flag ratio is ${T.spikeRatio}.`,
+    data: [['This week', Math.round(wc.load)], ['4-week average', Math.round(wc.chronic)], ['Ratio', r1(wc.ratio) + '×']] });
+  if (wc.fSpike) out.push({ id: 'fspike|' + ws, req: 'LOAD-03', src: 'design', level: 'warn', title: wc.fRatio === Infinity ? 'Finger load started from zero this week' : `Finger load is ${r1(wc.fRatio)}× your 4-week average`,
+    msg: 'Fingers adapt more slowly than muscle. Hold or trim hard hangs and limit attempts.',
+    why: `Finger load = hang seconds under tension + ${T.nearLimitWeight} per attempt at or above your limit minus one V-grade. This week ${Math.round(wc.finger)} (${wc.tut} s hanging, ${wc.near} near-limit attempts) vs an average of ${Math.round(wc.fChronic || 0)}. Flag ratio ${T.fingerSpikeRatio}.`,
+    data: [['This week', Math.round(wc.finger)], ['4-week average', Math.round(wc.fChronic || 0)]] });
+  const days = L.climbDays(state);
+  const run = L.streakEnding(days, today) || L.streakEnding(days, L.addDays(today, -1));
+  if (run > T.maxConsecutive) out.push({ id: 'streak|' + today, req: 'LOAD-04', src: 'practice', level: 'warn', title: `${run} climbing days in a row`,
+    msg: 'Take a rest day before the next climbing or hangboard session.', why: `Done sessions of climbing, board, hangboard or benchmark type on ${run} consecutive days; your limit is ${T.maxConsecutive}.`, data: [['Run', run + ' days']] });
+  const hard = L.sorted(state).filter(s => L.isDone(s) && s.date <= today && L.isHardFinger(state, s, T) && L.diffDays(s.date, today) <= 7);
+  for (let i = 1; i < hard.length; i++) {
+    const h = L.gapHours(hard[i - 1], hard[i]);
+    if (h < T.fingerGapH) out.push({ id: 'gap|' + hard[i].id, req: 'LOAD-05', src: 'magnusson', level: 'warn', title: `Hard finger sessions ${Math.round(h)} h apart`,
+      msg: `Aim for ${T.fingerGapH} h between hard finger days.`, why: `${hard[i - 1].date} and ${hard[i].date} both had finger load at RPE ${T.hardRpe}+. Gap ${Math.round(h)} h, minimum ${T.fingerGapH} h.`,
+      data: [['First', hard[i - 1].date], ['Second', hard[i].date], ['Gap', Math.round(h) + ' h']] });
+  }
+  out.push(...L.painFlags(state, today, T));
+  // deload suggestion (LOAD-07, Should): N consecutive loading weeks (each ≥ 80% of its baseline) without a lighter week
+  let streakW = 0; for (let i = 1; i <= 8; i++) { const c = L.weekCheck(state, L.addDays(ws, -7 * i), T); if (c.ratio != null && c.ratio >= 0.8 && c.n > 0) streakW++; else break; }
+  if (streakW >= T.deloadWeeks) out.push({ id: 'deload|' + ws, req: 'LOAD-07', src: 'rogerson', level: 'info', title: `${streakW} loading weeks without a lighter one`, msg: 'Consider a deload week: about half the volume, same intensity.',
+    why: `Each of the last ${streakW} weeks was at least 0.8× its 4-week average. Your suggestion point is ${T.deloadWeeks} weeks.`, data: [['Loading weeks', streakW]] });
+  // missed planned sessions
+  const missed = (state.sessions || []).filter(s => s.status === 'planned' && s.date < today && L.diffDays(s.date, today) <= 7);
+  if (missed.length) out.push({ id: 'missed|' + today, req: 'PLAN-03', src: 'design', level: 'info', title: `${missed.length} planned session${missed.length > 1 ? 's' : ''} not logged`,
+    msg: 'Log, skip with a reason, or reschedule.', why: `Planned before today and still open: ${missed.map(s => s.date + ' ' + (s.templateName || L.typeLabel(s.type))).join('; ')}.`, data: [] });
+  return out;
+};
+
+/* ---------- plans (PLAN-01..04, PROG-02) ---------- */
+L.blockFor = (state, date) => (state.blocks || []).find(b => date >= b.start && date <= b.end) || null;
+L.seasonFor = (state, block) => block ? (state.seasons || []).find(s => s.id === block.seasonId) || null : null;
+L.weekOfBlock = (block, date) => block ? Math.floor(L.diffDays(block.start, date) / 7) + 1 : null;
+L.blockWeeks = block => Math.ceil((L.diffDays(block.start, block.end) + 1) / 7);
+L.planFromTemplate = (t, date, extra = {}) => ({
+  id: L.uid('s_'), date, time: '', type: t.type, status: 'planned', templateId: t.id, templateName: t.name,
+  planned: { durationMin: t.durationMin, rpe: t.rpe, finger: !!t.finger, warmup: t.warmup, cooldown: t.cooldown, items: JSON.parse(JSON.stringify(t.items || [])) },
+  venue: { io: 'indoor', name: '' }, climbs: [], sets: [], bench: [], createdAt: L.nowISO(), updatedAt: L.nowISO(), rev: 1, history: [], ...extra
+});
+// Fill the available days of a week from the block's focus mix, obeying equipment, availability, LOAD-04 and LOAD-05.
+L.generateWeek = (state, ws, block, today) => {
+  today = today || L.today(); const T = L.T(state); const avail = (state.profile && state.profile.availability) || {};
+  const mix = (L.FOCUS_MIX[block.focus] || L.FOCUS_MIX.base).map(id => L.templateById(state, id)).filter(t => t && L.hasEquipment(state.profile, t.requires));
+  const work = { ...state, sessions: [...(state.sessions || [])] }; const added = [];
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => L.addDays(ws, i)).filter(d => d >= today && d >= block.start && d <= block.end);
+  for (const t of mix) {
+    for (const d of days) {
+      if (work.sessions.some(s => s.date === d && s.status !== 'skipped')) continue;
+      const mins = +avail[L.dow(d)] || 0; if (mins < Math.min(t.durationMin, 30) || mins < t.durationMin * 0.75) continue;
+      const cand = L.planFromTemplate(t, d, { blockId: block.id });
+      if (L.checkPlacement(work, cand, d, T).some(w => !w.info)) continue;
+      work.sessions.push(cand); added.push(cand); break;
+    }
+  }
+  return added;
+};
+L.batteryFor = (state, block) => (state.sessions || []).find(s => s.blockId === block.id && s.templateId === 'bt_battery') || null;
+// PROG-02: a retest on the last day of each block (moved earlier if that day is unavailable).
+L.scheduleBattery = (state, block) => {
+  const t = L.templateById(state, 'bt_battery'); const avail = (state.profile && state.profile.availability) || {};
+  let d = block.end; for (let i = 0; i < 7; i++) { const x = L.addDays(block.end, -i); if (x < block.start) break; if ((+avail[L.dow(x)] || 0) >= 60) { d = x; break; } }
+  return L.planFromTemplate(t, d, { blockId: block.id, auto: 'battery' });
+};
+
+L.itemTarget = it => it.kind === 'hang' ? `${it.sets}×${it.reps > 1 ? it.reps + '×' : ''}${it.hangS} s · ${it.edgeMm} mm · ${it.grip}${+it.addedKg ? ' · ' + (it.addedKg > 0 ? '+' : '') + it.addedKg + ' kg' : ''}`
+  : it.kind === 'ex' ? `${it.sets}×${it.reps}${+it.loadKg ? ' @ ' + it.loadKg + ' kg' : ''}` : it.kind === 'climb' ? `${it.count} ${it.limit ? 'near-limit ' : ''}problems` : it.kind === 'run' ? `${it.min} min` : '';
+L.setActual = x => x.kind === 'hang' ? `${x.sets}×${+x.reps > 1 ? x.reps + '×' : ''}${x.hangS} s · ${x.edgeMm} mm · ${x.grip}${+x.addedKg ? ' · ' + (x.addedKg > 0 ? '+' : '') + x.addedKg + ' kg' : ''}`
+  : `${x.sets}×${x.reps}${+x.loadKg ? ' @ ' + x.loadKg + ' kg' : ''}`;
+// PLAN-04: per planned item, the target and what was actually done.
+L.planVsActual = s => {
+  if (!s.planned) return [];
+  return (s.planned.items || []).map(it => {
+    let actual = '–', match = false;
+    if (it.kind === 'hang' || it.kind === 'ex') {
+      const x = (s.sets || []).find(y => y.name === it.name);
+      if (x) { actual = L.setActual(x); match = ['sets', 'reps', 'hangS', 'edgeMm', 'addedKg', 'loadKg'].every(k => it[k] == null || +it[k] === +(x[k] || 0)) && (it.grip == null || it.grip === x.grip); }
+    } else if (it.kind === 'climb') { const n = (s.climbs || []).length; actual = `${n} logged`; match = n >= (+it.count || 0) * 0.75; }
+    else if (it.kind === 'run') { actual = s.durationMin ? s.durationMin + ' min' : '–'; match = Math.abs((+s.durationMin || 0) - it.min) <= it.min * 0.15; }
+    else if (it.kind === 'bench') { actual = `${(s.bench || []).length} tests`; match = (s.bench || []).length > 0; }
+    return { name: it.name, target: L.itemTarget(it), actual, match };
+  });
+};
+L.statusFromPlan = s => {
+  if (!s.planned) return 'done';
+  const durOk = !s.planned.durationMin || Math.abs((+s.durationMin || 0) - s.planned.durationMin) <= s.planned.durationMin * 0.15;
+  return durOk && L.planVsActual(s).every(r => r.match) ? 'done' : 'modified';
+};
+L.weekCompliance = (state, ws, today) => {
+  today = today || L.today(); const we = L.addDays(ws, 6);
+  const list = (state.sessions || []).filter(s => s.date >= ws && s.date <= we && s.planned);
+  const c = { planned: list.length, done: 0, modified: 0, skipped: 0, missed: 0, upcoming: 0, pct: null, rows: [] };
+  for (const s of list) {
+    if (s.status === 'done') c.done++; else if (s.status === 'modified') c.modified++; else if (s.status === 'skipped') c.skipped++;
+    else if (s.date < today) c.missed++; else c.upcoming++;
+    if (L.isDone(s)) for (const r of L.planVsActual(s)) c.rows.push({ date: s.date, session: s.templateName || L.typeLabel(s.type), ...r });
+  }
+  const due = c.planned - c.upcoming; if (due > 0) c.pct = Math.round(100 * (c.done + c.modified) / due);
+  return c;
+};
+
+/* ---------- bodyweight, benchmarks (PRF-02, PROG-01..03) ---------- */
+L.bwOn = (state, date) => {
+  const list = (state.bodyweight || []).slice().sort((a, b) => a.date.localeCompare(b.date)); if (!list.length) return null;
+  let v = null; for (const b of list) { if (b.date <= date) v = +b.kg; else break; } return v == null ? +list[0].kg : v;
+};
+L.pctBW = (test, value, bw) => test && test.bw && bw ? r1(100 * (bw + +value) / bw) : null;
+L.benchSeries = (state, testId) => {
+  const out = []; const test = L.bench(testId);
+  for (const s of L.sorted(state)) if (L.isDone(s)) for (const b of s.bench || []) if (b.testId === testId) {
+    const bw = b.bwKg != null ? +b.bwKg : L.bwOn(state, s.date);
+    out.push({ date: s.date, value: +b.value, bw, pct: L.pctBW(test, b.value, bw), sessionId: s.id, b });
+  }
+  return out;
+};
+L.goalProgress = (state, g, today) => {
+  today = today || L.today(); let current = null, unit = '';
+  if (g.metric === 'grade') {
+    let best = null; for (const s of state.sessions || []) if (L.isDone(s)) for (const c of s.climbs || []) { const v = L.gradeV(c.grade, c.scale); if (c.sent && v != null && (best == null || v > best)) best = v; }
+    current = best; unit = 'V';
+  } else if (String(g.metric).startsWith('bench:')) {
+    const ser = L.benchSeries(state, g.metric.slice(6)); current = ser.length ? ser[ser.length - 1].value : null; unit = (L.bench(g.metric.slice(6)) || {}).unit || '';
+  } else if (g.metric === 'sessions') {
+    const from = L.addDays(today, -27); current = r1((state.sessions || []).filter(s => L.isDone(s) && s.date >= from && s.date <= today && s.type !== 'rest').length / 4); unit = 'per week';
+  } else { current = g.current != null && g.current !== '' ? +g.current : null; unit = g.unit || ''; }
+  const target = +g.target; const base = g.baseline != null && g.baseline !== '' ? +g.baseline : null;
+  let pct = null; if (current != null && target) pct = base != null && target !== base ? Math.max(0, Math.min(100, Math.round(100 * (current - base) / (target - base)))) : Math.max(0, Math.min(100, Math.round(100 * current / target)));
+  return { current, target, unit, pct, daysLeft: g.deadline ? L.diffDays(today, g.deadline) : null };
+};
+
+/* ---------- grade pyramid (PROG-04) ---------- */
+L.pyramid = (state, f = {}) => {
+  const T = L.T(state); const rows = new Map(); const styles = {};
+  for (const s of state.sessions || []) {
+    if (!L.isDone(s)) continue;
+    if (f.from && s.date < f.from) continue; if (f.to && s.date > f.to) continue;
+    if (f.discipline && f.discipline !== 'all' && s.type !== f.discipline) continue;
+    if (!f.discipline || f.discipline === 'all') { if (!['bouldering', 'board'].includes(s.type)) continue; }
+    const io = (s.venue && s.venue.io) || 'indoor'; if (f.io && f.io !== 'all' && io !== f.io) continue;
+    for (const c of s.climbs || []) {
+      const v = L.gradeV(c.grade, c.scale); if (v == null) continue;
+      if (!rows.has(v)) rows.set(v, { v, sends: 0, fails: 0 });
+      const r = rows.get(v); if (c.sent) { r.sends++; styles[c.style || 'redpoint'] = (styles[c.style || 'redpoint'] || 0) + 1; } else r.fails++;
+    }
+  }
+  const list = [...rows.values()].sort((a, b) => b.v - a.v);
+  const cons = list.find(r => r.sends >= T.consistentN);
+  return { rows: list, consistent: cons ? cons.v : null, hardest: (list.find(r => r.sends > 0) || {}).v ?? null, styles };
+};
+
+/* ---------- reviews (INS-01, INS-02) ---------- */
+L.weeklyReview = (state, ws, today) => {
+  today = today || L.today(); const T = L.T(state); const we = L.addDays(ws, 6);
+  const end = we < today ? we : today;
+  const inWeek = (state.sessions || []).filter(s => s.date >= ws && s.date <= we);
+  const wc = L.weekCheck(state, ws, T); const comp = L.weekCompliance(state, ws, today);
+  const prevWc = L.weekCheck(state, L.addDays(ws, -7), T);
+  const doneDays = new Set(inWeek.filter(s => L.isDone(s) && s.type !== 'rest' && s.type !== 'mobility').map(s => s.date));
+  const elapsed = L.diffDays(ws, end) + 1; const restDays = Math.max(0, elapsed - doneDays.size);
+  const skips = inWeek.filter(s => s.status === 'skipped').map(s => ({ date: s.date, name: s.templateName || L.typeLabel(s.type), reason: s.skipReason || 'no reason' }));
+  // new bests: hardest send of the week vs all earlier sends; benchmark PRs
+  const bests = [];
+  let prevBest = null, wkBest = null;
+  for (const s of state.sessions || []) if (L.isDone(s)) for (const c of s.climbs || []) { const v = L.gradeV(c.grade, c.scale); if (!c.sent || v == null) continue; if (s.date < ws) prevBest = Math.max(prevBest ?? -9, v); else if (s.date <= we) wkBest = Math.max(wkBest ?? -9, v); }
+  if (wkBest != null && (prevBest == null || wkBest > prevBest)) bests.push({ label: 'Hardest send so far', value: L.vLabel(wkBest) });
+  for (const t of L.BENCH) { const ser = L.benchSeries(state, t.id); const before = ser.filter(x => x.date < ws).map(x => x.value); for (const x of ser.filter(x => x.date >= ws && x.date <= we)) if (!before.length || x.value > Math.max(...before)) bests.push({ label: t.name + ' best', value: `${x.value} ${t.unit}` }); }
+  // pain trend per site
+  const pain = []; for (const [, list] of L.painBySite(state)) {
+    const wk = list.filter(p => p.date >= ws && p.date <= we).map(p => +p.severity), pr = list.filter(p => p.date >= L.addDays(ws, -7) && p.date < ws).map(p => +p.severity);
+    if (wk.length || pr.length) pain.push({ site: L.siteLabel(list[list.length - 1]), now: wk.length ? r1(mean(wk)) : null, prev: pr.length ? r1(mean(pr)) : null });
+  }
+  const flags = L.flags(state, end, T);
+  const hardS = inWeek.filter(s => L.isDone(s) && L.isHardFinger(state, s, T)); const warm = hardS.filter(s => s.warmupDone).length;
+  return { ws, we, done: inWeek.filter(L.isDone).length, comp, wc, prevWc, restDays, skips, bests, pain, flags, warmup: { hard: hardS.length, warm } };
+};
+L.blockReview = (state, block) => {
+  const T = L.T(state); const rows = [];
+  for (const t of L.BENCH) {
+    const ser = L.benchSeries(state, t.id); if (!ser.length) continue;
+    const pre = ser.filter(x => x.date < L.addDays(block.start, 7)); const post = ser.filter(x => x.date >= L.addDays(block.start, 7) && x.date <= L.addDays(block.end, 7));
+    const before = pre.length ? pre[pre.length - 1] : null; const after = post.length ? post[post.length - 1] : null;
+    let verdict = 'not retested', change = null;
+    if (before && after) {
+      const a = t.bw && before.pct && after.pct ? before.pct : before.value, b = t.bw && before.pct && after.pct ? after.pct : after.value;
+      change = a !== 0 ? r1(100 * (b - a) / Math.abs(a)) : (b > a ? 100 : b < a ? -100 : 0);
+      verdict = Math.abs(change) <= T.flatBand ? 'flat' : change > 0 ? 'improved' : 'declined';
+    } else if (after && !before) verdict = 'first test';
+    rows.push({ test: t, before, after, change, verdict });
+  }
+  const goals = (state.goals || []).filter(g => (block.goalIds || []).includes(g.id)).map(g => ({ goal: g, p: L.goalProgress(state, g, block.end) }));
+  return { rows, goals };
+};
+
+/* ---------- edits with history (NFR-02) ---------- */
+L.withHistory = (old, next) => {
+  if (!old) return { ...next, createdAt: next.createdAt || L.nowISO(), updatedAt: L.nowISO(), rev: 1, history: [] };
+  const { history, ...snap } = old;
+  return { ...next, createdAt: old.createdAt, updatedAt: L.nowISO(), rev: (old.rev || 1) + 1, history: [...(history || []).slice(-9), { at: old.updatedAt, snap }] };
+};
+
+/* ---------- export / import (NFR-03) ---------- */
+L.COLLECTIONS = ['bodyweight', 'goals', 'seasons', 'blocks', 'templates', 'sessions', 'pain'];
+L.exportData = state => ({ app: 'climbing-training-tracker', schema: 1, exportedAt: L.nowISO(), profile: state.profile || {}, ...Object.fromEntries(L.COLLECTIONS.map(k => [k, state[k] || []])) });
+L.importData = obj => {
+  if (!obj || obj.app !== 'climbing-training-tracker') throw new Error('Not a tracker export file.');
+  const out = { profile: obj.profile || {} };
+  for (const k of L.COLLECTIONS) { if (obj[k] != null && !Array.isArray(obj[k])) throw new Error(`"${k}" should be a list.`); out[k] = obj[k] || []; }
+  return out;
+};
+const csvCell = v => { if (v == null) return ''; const s = Array.isArray(v) ? v.join(';') : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+L.toCSV = (rows, cols) => [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
+L.exportCSVs = state => {
+  const T = L.T(state); const ss = L.sorted(state);
+  return {
+    'sessions.csv': L.toCSV(ss.map(s => ({ ...s, load: L.sessionLoad(s), fingerLoad: L.isDone(s) ? L.sessionFinger(state, s, T).total : '', io: s.venue && s.venue.io, venue: s.venue && s.venue.name, distanceKm: s.run && s.run.distanceKm, avgHr: s.run && s.run.avgHr })),
+      ['id', 'date', 'time', 'type', 'status', 'templateName', 'durationMin', 'rpe', 'load', 'fingerLoad', 'io', 'venue', 'skipReason', 'distanceKm', 'avgHr', 'notes', 'updatedAt']),
+    'climbs.csv': L.toCSV(ss.flatMap(s => (s.climbs || []).map(c => ({ sessionId: s.id, date: s.date, ...c, v: L.gradeV(c.grade, c.scale), board: c.board, boardAngle: c.boardAngle }))),
+      ['sessionId', 'date', 'grade', 'scale', 'v', 'style', 'attempts', 'sent', 'angle', 'holds', 'moves', 'board', 'boardAngle', 'name']),
+    'sets.csv': L.toCSV(ss.flatMap(s => (s.sets || []).map(x => ({ sessionId: s.id, date: s.date, ...x }))), ['sessionId', 'date', 'kind', 'name', 'sets', 'reps', 'hangS', 'edgeMm', 'grip', 'addedKg', 'loadKg', 'restRepS', 'restSetS']),
+    'benchmarks.csv': L.toCSV(ss.flatMap(s => (s.bench || []).map(b => ({ sessionId: s.id, date: s.date, ...b, unit: (L.bench(b.testId) || {}).unit, pctBW: L.pctBW(L.bench(b.testId), b.value, b.bwKg), temp: b.conditions && b.conditions.temp, conditions: b.conditions && b.conditions.notes }))),
+      ['sessionId', 'date', 'testId', 'value', 'unit', 'bwKg', 'pctBW', 'edgeMm', 'grip', 'protocol', 'temp', 'conditions']),
+    'pain.csv': L.toCSV(state.pain || [], ['id', 'date', 'site', 'side', 'finger', 'area', 'other', 'severity', 'onset', 'activity', 'sessionId', 'notes']),
+    'bodyweight.csv': L.toCSV(state.bodyweight || [], ['id', 'date', 'kg'])
+  };
+};
+
+/* ---------- run import from watch exports (LOG-09) ---------- */
+const hav = (a, b) => { const R = 6371, t = Math.PI / 180; const dLa = (b[0] - a[0]) * t, dLo = (b[1] - a[1]) * t; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * t) * Math.cos(b[0] * t) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+const attr = (tag, name) => { const m = tag.match(new RegExp('\\b' + name + '="([^"]+)"')); return m ? +m[1] : null; };
+const runOut = (startISO, endISO, km, hrs, source, secs) => {
+  const st = new Date(startISO); if (isNaN(st)) throw new Error('No timestamps found in the file.');
+  const durMin = secs != null ? secs / 60 : (new Date(endISO) - st) / 6e4;
+  return { date: L.fmtD(st), time: `${pad(st.getHours())}:${pad(st.getMinutes())}`, durationMin: Math.round(durMin), distanceKm: km != null ? Math.round(km * 100) / 100 : null, avgHr: hrs.length ? Math.round(mean(hrs)) : null, source };
+};
+L.parseGPX = text => {
+  const pts = []; const re = /<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/g; let m;
+  while ((m = re.exec(text))) { const t = (m[2].match(/<time>([^<]+)<\/time>/) || [])[1]; const hr = (m[2].match(/<(?:\w+:)?hr>(\d+)</) || [])[1]; pts.push({ lat: attr(m[1], 'lat'), lon: attr(m[1], 'lon'), t, hr: hr ? +hr : null }); }
+  if (!pts.length) throw new Error('No track points found in the GPX file.');
+  let km = 0; for (let i = 1; i < pts.length; i++) if (pts[i].lat != null && pts[i - 1].lat != null) km += hav([pts[i - 1].lat, pts[i - 1].lon], [pts[i].lat, pts[i].lon]);
+  const ts = pts.filter(p => p.t);
+  return runOut(ts[0] && ts[0].t, ts.length && ts[ts.length - 1].t, km, pts.map(p => p.hr).filter(Boolean), 'gpx');
+};
+L.parseTCX = text => {
+  const laps = text.match(/<Lap\b[\s\S]*?<\/Lap>/g) || []; if (!laps.length) throw new Error('No laps found in the TCX file.');
+  let secs = 0, km = 0; const hrs = [];
+  for (const lap of laps) {
+    const head = lap.split(/<Track\b/)[0];
+    secs += +((head.match(/<TotalTimeSeconds>([\d.]+)</) || [])[1] || 0); km += +((head.match(/<DistanceMeters>([\d.]+)</) || [])[1] || 0) / 1000;
+    for (const h of lap.matchAll(/<HeartRateBpm>\s*<Value>(\d+)<\/Value>/g)) hrs.push(+h[1]);
+  }
+  const start = (text.match(/<Lap\s+StartTime="([^"]+)"/) || [])[1] || (text.match(/<Time>([^<]+)<\/Time>/) || [])[1];
+  // HeartRateBpm inside laps includes the lap averages: use trackpoint values only when present
+  const tpHr = [...text.matchAll(/<Trackpoint>[\s\S]*?<HeartRateBpm>\s*<Value>(\d+)<\/Value>[\s\S]*?<\/Trackpoint>/g)].map(x => +x[1]);
+  return runOut(start, null, km, tpHr.length ? tpHr : hrs, 'tcx', secs);
+};
+L.parseCSV = text => {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+};
+const toMin = (v, secs) => { v = String(v).trim(); if (/^\d+:\d{2}(:\d{2})?$/.test(v)) { const p = v.split(':').map(Number); return p.length === 3 ? p[0] * 60 + p[1] + p[2] / 60 : p[0] + p[1] / 60; } const n = parseFloat(v); return isNaN(n) ? null : secs ? n / 60 : n; };
+L.parseRunCSV = text => {
+  const rows = L.parseCSV(text); if (rows.length < 2) throw new Error('The CSV has no data rows.');
+  const h = rows[0].map(x => x.trim().toLowerCase());
+  const col = (...names) => h.findIndex(x => names.includes(x));
+  const iDate = col('date', 'activity date', 'start time', 'start', 'start_time'), iType = col('type', 'activity type', 'sport');
+  const iDurS = col('elapsed time', 'moving time', 'duration_s', 'seconds'), iDurM = col('duration_min', 'duration', 'minutes', 'time');
+  const iDist = col('distance_km', 'distance', 'distance (km)', 'km'), iHr = col('avg_hr', 'average heart rate', 'avg hr', 'avg heart rate', 'heart rate'), iRpe = col('rpe');
+  if (iDate < 0 || (iDurS < 0 && iDurM < 0)) throw new Error('Need at least a date column and a duration column.');
+  const out = [];
+  for (const r of rows.slice(1)) {
+    if (iType >= 0 && r[iType] && !/run/i.test(r[iType])) continue;
+    const st = new Date(r[iDate]); if (isNaN(st)) continue;
+    const dur = iDurS >= 0 ? toMin(r[iDurS], true) : toMin(r[iDurM], false); if (!dur) continue;
+    const hasTime = /\d:\d/.test(r[iDate]);
+    out.push({ date: L.fmtD(st), time: hasTime ? `${pad(st.getHours())}:${pad(st.getMinutes())}` : '', durationMin: Math.round(dur), distanceKm: iDist >= 0 && r[iDist] !== '' ? Math.round(parseFloat(String(r[iDist]).replace(/,/g, '')) * 100) / 100 : null, avgHr: iHr >= 0 && r[iHr] !== '' ? Math.round(+r[iHr]) : null, rpe: iRpe >= 0 && r[iRpe] !== '' ? +r[iRpe] : null, source: 'csv' });
+  }
+  if (!out.length) throw new Error('No runs found in the CSV.');
+  return out;
+};
+L.findDuplicateRun = (state, run) => (state.sessions || []).find(s => s.type === 'running' && s.date === run.date && L.isDone(s) && (
+  (s.time && run.time && Math.abs(L.gapHours(s, run)) * 60 <= 15) || Math.abs((+s.durationMin || 0) - run.durationMin) <= Math.max(3, run.durationMin * 0.1))) || null;
+
+if (typeof module !== 'undefined' && module.exports) module.exports = L; else root.Logic = L;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+{
+/* Storage: the artifact database (private per-user subtree) with a local mirror and an offline outbox. */
+const Store = (() => {
+  const PAGES = window.__PLATFORM === 'pages';
+  // Device storage for the GitHub Pages build: IndexedDB holds far more than localStorage (~5 MB, shared by every Pages site on the account).
+  const Disk = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('climbing-training-tracker', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+    const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('kv', mode); const q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }));
+    return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)) };
+  })();
+  let diskBroken = false, persisted = null;
+  const LS_CACHE = 'cbt-cache-v1', LS_OUT = 'cbt-outbox-v1';
+  const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  const LISTS = ['bodyweight', 'goals', 'seasons', 'blocks', 'templates'];
+  const COLS = ['sessions', 'pain'];
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const data = { profile: {}, bodyweight: [], goals: [], seasons: [], blocks: [], templates: [], sessions: [], pain: [] };
+  let db = null, base = null, mode = 'starting', onChange = () => {}, onStatus = () => {}, onRemoteEdit = () => {};
+  const fresh = {}; let outbox = lsGet(LS_OUT) || {}; let pending = 0; let lastError = null; let staleTimer = null; let stale = false;
+
+  const persist = () => {
+    if (PAGES && !diskBroken) return Disk.set(LS_CACHE, data).then(() => { if (lastError && lastError.startsWith('Could not save')) { lastError = null; emitStatus(); } })
+      .catch(e => { lastError = `Could not save on this device (${(e && e.message) || 'storage error'}). Export your data now.`; emitStatus(); });
+    if (!lsSet(LS_CACHE, data) && mode !== 'db') { lastError = 'Could not save on this device (storage full or blocked). Export your data now.'; emitStatus(); }
+    return Promise.resolve();
+  };
+  const status = () => ({ mode, pending, waiting: Object.keys(outbox).length, stale, error: lastError, platform: PAGES ? 'pages' : 'artifact', persisted, profileLoaded: !!fresh.profile, synced: mode === 'db' && [...LISTS, 'profile', ...COLS].every(k => fresh[k]) });
+  const emitStatus = () => onStatus(status());
+  const ref = name => db.doc(`${base}/${name}`);
+  const col = name => db.doc(`${base}/main`).collection(name);
+
+  // Re-apply writes that have not reached the database yet over whatever a snapshot delivered.
+  const overlay = () => {
+    for (const e of Object.values(outbox)) {
+      if (e.kind === 'doc') { if (e.path === 'profile') data.profile = clone(e.data); else data[e.path] = clone(e.data.items || []); }
+      else { const arr = data[e.col]; const i = arr.findIndex(x => x.id === e.id); if (e.del) { if (i >= 0) arr.splice(i, 1); } else if (i >= 0) arr[i] = clone(e.data); else arr.push(clone(e.data)); }
+    }
+  };
+  // A snapshot the store has not confirmed may be partial; when this device already holds that data, wait for the confirmed one.
+  let hadCache = false;
+  const skipCached = (k, meta) => hadCache && meta && meta.fromCache && !fresh[k];
+  const mark = (k, meta) => { if (meta && !meta.fromCache) fresh[k] = true; if (status().synced && staleTimer) { clearTimeout(staleTimer); staleTimer = null; stale = false; } };
+
+  function subscribe() {
+    const fail = k => e => { lastError = `Lost the live connection to your ${k} (${e && e.code || 'error'}). Reload the page to reconnect.`; emitStatus(); };
+    ref('profile').onSnapshot(s => { if (skipCached('profile', s.metadata)) return; data.profile = s.exists ? clone(s.data()) : {}; mark('profile', s.metadata); overlay(); persist(); onChange('profile'); emitStatus(); }, fail('profile'));
+    for (const k of LISTS) ref(k).onSnapshot(s => { if (skipCached(k, s.metadata)) return; data[k] = s.exists ? clone(s.data().items || []) : []; mark(k, s.metadata); overlay(); persist(); onChange(k); emitStatus(); }, fail(k));
+    for (const k of COLS) col(k).onSnapshot(q => {
+      if (skipCached(k, q.metadata)) return;
+      const prev = new Map(data[k].map(x => [x.id, x]));
+      data[k] = q.docs.map(d => clone(d.data()));
+      if (k === 'sessions') for (const ch of q.docChanges()) if (ch.type === 'modified' && !ch.doc.metadata.hasPendingWrites) { const old = prev.get(ch.doc.id); if (old) onRemoteEdit(ch.doc.id); }
+      mark(k, q.metadata); overlay(); persist(); onChange(k); emitStatus();
+    }, fail(k));
+    staleTimer = setTimeout(() => { if (!status().synced) { stale = true; emitStatus(); } }, 10000);
+  }
+
+  const chains = {};
+  const enqueue = (key, fn) => { const p = (chains[key] || Promise.resolve()).then(fn); chains[key] = p.catch(() => {}); return p; };
+  const keyOf = e => e.kind === 'doc' ? e.path : `${e.col}/${e.id}`;
+  async function doWrite(e) {
+    if (e.kind === 'doc') return ref(e.path).set(e.data);
+    const r = col(e.col).doc(e.id); return e.del ? r.delete() : r.set(e.data);
+  }
+  function write(e) {
+    persist();
+    if (mode !== 'db') { emitStatus(); return Promise.resolve(); }
+    const key = keyOf(e); outbox[key] = e; lsSet(LS_OUT, outbox); pending++; emitStatus();
+    return enqueue(key, async () => {
+      try {
+        let tries = 0;
+        for (;;) {
+          try { await doWrite(e); break; }
+          catch (err) { if ((!err || err.code === 'unavailable') && tries++ < 1) { await new Promise(r => setTimeout(r, 400 + Math.random() * 800)); continue; } throw err; }
+        }
+        if (outbox[key] === e) { delete outbox[key]; lsSet(LS_OUT, outbox); }
+        lastError = null;
+      } catch (err) {
+        const code = err && err.code;
+        if (code === 'quota_exceeded') lastError = 'The database is full. Export your data, then delete old sessions to make room.';
+        else if (code === 'invalid_argument') { lastError = 'A save was refused (the entry may be too large). Your copy on this device is kept.'; delete outbox[key]; lsSet(LS_OUT, outbox); }
+        else if (code === 'revoked') lastError = 'Access to the database ended. Changes are kept on this device.';
+        // anything else (offline, unavailable): stays in the outbox for the next flush
+      } finally { pending--; emitStatus(); }
+    });
+  }
+  let flushing = false;
+  async function flush() {
+    if (mode !== 'db' || flushing) return; flushing = true;
+    try { for (const e of Object.values(outbox)) await write(e); } finally { flushing = false; }
+  }
+
+  async function init(changeCb, statusCb, remoteEditCb) {
+    onChange = changeCb; onStatus = statusCb; onRemoteEdit = remoteEditCb || onRemoteEdit;
+    let cache = null;
+    if (PAGES) { try { cache = await Disk.get(LS_CACHE); } catch (e) { diskBroken = true; } if (!cache) cache = lsGet(LS_CACHE); }
+    else cache = lsGet(LS_CACHE);
+    hadCache = !!(cache && cache.profile && cache.profile.setupDone); if (cache) for (const k of Object.keys(data)) if (cache[k] != null) data[k] = cache[k];
+    overlay(); onChange('cache');
+    if (PAGES) {
+      mode = 'local';
+      try { persisted = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : null; } catch (e) { persisted = null; }
+      emitStatus(); onChange('mode'); return;
+    }
+    let user = null;
+    try { const c = window.claude; if (c && c.use) { db = await c.use('db'); user = await c.use('user'); } } catch (e) { db = null; }
+    let id = null; try { id = user ? await user.id() : null; } catch (e) { id = null; }
+    if (!db || !id) { mode = 'local'; emitStatus(); onChange('mode'); return; }
+    base = 'data/users/' + id; mode = 'db'; emitStatus();
+    subscribe(); flush(); setInterval(flush, 30000); window.addEventListener('online', flush);
+  }
+
+  const upsert = (k, x) => { const i = data[k].findIndex(y => y.id === x.id); if (i >= 0) data[k][i] = x; else data[k].push(x); };
+  return {
+    data, init, status, flush,
+    saveProfile(p) { data.profile = p; return write({ kind: 'doc', path: 'profile', data: clone(p) }); },
+    saveList(k) { return write({ kind: 'doc', path: k, data: { items: clone(data[k]), updatedAt: new Date().toISOString() } }); },
+    saveSession(s) { upsert('sessions', s); return write({ kind: 'col', col: 'sessions', id: s.id, data: clone(s) }); },
+    deleteSession(id) { data.sessions = data.sessions.filter(s => s.id !== id); return write({ kind: 'col', col: 'sessions', id, del: true }); },
+    savePain(p) { upsert('pain', p); return write({ kind: 'col', col: 'pain', id: p.id, data: clone(p) }); },
+    deletePain(id) { data.pain = data.pain.filter(p => p.id !== id); return write({ kind: 'col', col: 'pain', id, del: true }); },
+    async replaceAll(next, progress) {
+      if (mode !== 'db') { data.profile = next.profile; for (const k of [...LISTS, ...COLS]) data[k] = next[k].slice(); await persist(); progress && progress(1, 1); emitStatus(); return; }
+      const oldS = data.sessions.map(s => s.id).filter(id => !next.sessions.some(s => s.id === id));
+      const oldP = data.pain.map(p => p.id).filter(id => !next.pain.some(p => p.id === id));
+      data.profile = next.profile; for (const k of LISTS) data[k] = next[k];
+      data.sessions = next.sessions.slice(); data.pain = next.pain.slice();
+      const jobs = [() => this.saveProfile(next.profile), ...LISTS.map(k => () => this.saveList(k)),
+        ...next.sessions.map(s => () => write({ kind: 'col', col: 'sessions', id: s.id, data: clone(s) })), ...next.pain.map(p => () => write({ kind: 'col', col: 'pain', id: p.id, data: clone(p) })),
+        ...oldS.map(id => () => write({ kind: 'col', col: 'sessions', id, del: true })), ...oldP.map(id => () => write({ kind: 'col', col: 'pain', id, del: true }))];
+      for (let i = 0; i < jobs.length; i += 4) { await Promise.all(jobs.slice(i, i + 4).map(j => j())); progress && progress(Math.min(jobs.length, i + 4), jobs.length); }
+    }
+  };
+})();
+
+/* UI core: helpers, units, charts, binding, actions. Views live in views.js. */
+const L = window.Logic;
+const D = Store.data;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const r1 = x => Math.round(x * 10) / 10;
+const pad2 = n => String(n).padStart(2, '0');
+const clone = x => JSON.parse(JSON.stringify(x));
+const fmtDay = s => L.parseD(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtShort = s => L.parseD(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const nowTime = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const P = () => D.profile || {};
+const scale = () => P().boulderScale || 'V';
+const U = {
+  lb: () => P().units === 'lb',
+  u: () => U.lb() ? 'lb' : 'kg',
+  w: kg => kg == null || kg === '' || isNaN(kg) ? '' : U.lb() ? r1(+kg * 2.20462) : r1(+kg),
+  toKg: v => v === '' || v == null || isNaN(v) ? null : Math.round((U.lb() ? +v / 2.20462 : +v) * 100) / 100
+};
+const RPE_LABEL = ['Rest', 'Very easy', 'Easy', 'Moderate', 'Somewhat hard', 'Hard', 'Hard+', 'Very hard', 'Very hard+', 'Near max', 'Maximal'];
+
+const ui = { tab: 'today', day: null, weekWs: null, draft: null, sheet: null, open: {}, toast: null, status: { mode: 'starting' }, dirty: false,
+  prog: { period: '84', io: 'all', disc: 'all', test: 'maxhang', pct: false }, rev: { view: 'week', ws: null, blockId: null }, draftChanged: false };
+
+/* ---------- small components ---------- */
+const btn = (label, act, data = {}, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${label}</button>`;
+const chip = (label, act, data = {}, on = false, cls = '') => `<button type="button" class="chip ${on ? 'on' : ''} ${cls}" aria-pressed="${on}" data-act="${act}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${label}</button>`;
+const pill = (status) => `<span class="pill p-${esc(status)}">${{ planned: 'Planned', done: 'Done', modified: 'Modified', skipped: 'Skipped', missed: 'Missed' }[status] || esc(status)}</span>`;
+const sessionStatus = s => s.status === 'planned' && s.date < L.today() ? 'missed' : s.status;
+const empty = (msg, extra = '') => `<div class="empty"><p>${msg}</p>${extra}</div>`;
+const meter = (v, max, cls = '') => `<div class="meter ${cls}"><i style="width:${Math.max(0, Math.min(100, max ? 100 * v / max : 0))}%"></i></div>`;
+const srcLink = key => { const s = L.SOURCES[key]; if (!s) return ''; return s.url && /^https:\/\//.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a> <span class="muted">· ${esc(s.strength)}</span>` : `${esc(s.label)}`; };
+function flagCard(f, i) {
+  const open = ui.open[f.id];
+  return `<article class="flag ${f.level === 'info' ? 'info' : ''}">
+    <div class="flag-h"><span class="led ${f.level === 'info' ? 'led-foot' : 'led-finish'}"></span><div><strong>${esc(f.title)}</strong><p>${esc(f.msg)}</p></div></div>
+    <button type="button" class="why-btn" data-act="why" data-id="${esc(f.id)}" aria-expanded="${!!open}">${open ? 'Hide why' : 'Why?'}</button>
+    ${open ? `<div class="why"><p>${esc(f.why)}</p>${(f.data || []).length ? `<dl>${f.data.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+      <p class="small">Rule ${esc(f.req)} · Source: ${srcLink(f.src)}</p></div>` : ''}
+  </article>`;
+}
+function warnList(ws) {
+  if (!ws.length) return '';
+  return `<div class="warns">${ws.map(w => `<div class="warn ${w.info ? 'info' : ''}"><span class="led ${w.info ? 'led-foot' : 'led-finish'}"></span><div><strong>${esc(w.msg)}</strong><p class="small">${esc(w.why)} <span class="muted">(${esc(w.req)})</span></p></div></div>`).join('')}</div>`;
+}
+function sessionTitle(s) { return s.templateName || L.typeLabel(s.type); }
+function sessionSummary(s) {
+  const bits = [];
+  if (L.isDone(s)) { if (s.durationMin) bits.push(`${s.durationMin} min`); if (s.rpe != null) bits.push(`RPE ${s.rpe}`); bits.push(`load ${L.sessionLoad(s)}`); }
+  else if (s.planned) bits.push(`${s.planned.durationMin} min · RPE ${s.planned.rpe} target`);
+  const cl = s.climbs || []; if (cl.length) { const sends = cl.filter(c => c.sent); const best = sends.map(c => L.gradeV(c.grade, c.scale)).filter(v => v != null).sort((a, b) => b - a)[0];
+    bits.push(`${cl.length} climb${cl.length > 1 ? 's' : ''}, ${sends.length} sent${best != null ? ', best ' + L.vToDisplay(best, scale()) : ''}`); }
+  if ((s.sets || []).length) bits.push(`${s.sets.length} exercise${s.sets.length > 1 ? 's' : ''}`);
+  if ((s.bench || []).length) bits.push(`${s.bench.length} test${s.bench.length > 1 ? 's' : ''}`);
+  if (s.run && s.run.distanceKm) bits.push(`${s.run.distanceKm} km`);
+  if (s.status === 'skipped') bits.push(`skipped: ${s.skipReason || 'no reason'}`);
+  return esc(bits.join(' · '));
+}
+
+/* ---------- charts (SVG drawn at real pixel size) ---------- */
+let charts = {}; let observers = [];
+function chart(id, h, fn, label) { charts[id] = fn; return `<div class="fig" style="min-height:${h}px"><svg id="${id}" role="img" aria-label="${esc(label || '')}"></svg></div>`; }
+function drawCharts() {
+  for (const o of observers) o.disconnect(); observers = [];
+  for (const [id, fn] of Object.entries(charts)) {
+    const s = document.getElementById(id); if (!s) continue;
+    const draw = () => { const W = s.clientWidth, H = s.clientHeight; if (W > 0 && H > 0) s.innerHTML = fn(W, H); };
+    draw(); const ro = new ResizeObserver(draw); ro.observe(s); observers.push(ro);
+  }
+}
+const niceMax = v => { if (!v || v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; };
+function barLine(W, H, { labels, bars, line, hi = [], unit = '' }) {
+  const narrow = W < 520; const padL = narrow ? 8 : 40, padR = 8, padT = 12, padB = 24;
+  const max = niceMax(Math.max(1, ...bars, ...(line || []).filter(x => x != null)));
+  const cw = (W - padL - padR) / bars.length; const y = v => padT + (H - padT - padB) * (1 - v / max);
+  let g = '';
+  if (!narrow) for (const t of [0, max / 2, max]) g += `<line x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}" class="grid"/><text x="${padL - 6}" y="${y(t) + 4}" class="tick" text-anchor="end">${Math.round(t)}</text>`;
+  bars.forEach((v, i) => { const x = padL + i * cw + cw * 0.18, w = cw * 0.64; g += `<rect x="${x}" y="${y(v)}" width="${w}" height="${Math.max(0, y(0) - y(v))}" rx="2" class="${hi[i] ? 'bar hi' : 'bar'}"><title>${esc(labels[i])}: ${Math.round(v)}${unit}</title></rect>`;
+    if (!narrow || i % 2 === bars.length % 2) g += `<text x="${x + w / 2}" y="${H - 6}" class="tick" text-anchor="middle">${esc(labels[i])}</text>`; });
+  if (line) { let d = '', pen = false; line.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${padL + i * cw + cw / 2},${y(v)} `; pen = true; }); if (d) g += `<path d="${d}" class="avg"/>`; }
+  return g;
+}
+function lineChart(W, H, { series, from, to, yMin = 0, yMax, vlines = [], fmt = v => v }) {
+  const narrow = W < 520; const padL = narrow ? 30 : 44, padR = 10, padT = 12, padB = 24;
+  const x0 = L.parseD(from).getTime(), x1 = Math.max(x0 + 864e5, L.parseD(to).getTime());
+  const all = series.flatMap(s => s.pts.map(p => p.y)); let hi, lo;
+  if (yMin == null) { const mn = Math.min(...all), mx = Math.max(...all), sp = (mx - mn) || Math.abs(mx) * 0.1 || 1; lo = mn - sp * 0.3; hi = mx + sp * 0.3; }
+  else { hi = yMax != null ? yMax : niceMax(Math.max(...all, 1)); lo = Math.min(yMin, ...all); }
+  const X = d => padL + (W - padL - padR) * (L.parseD(d).getTime() - x0) / (x1 - x0); const Y = v => padT + (H - padT - padB) * (1 - (v - lo) / ((hi - lo) || 1));
+  let g = '';
+  for (const t of [lo, (lo + hi) / 2, hi]) g += `<line x1="${padL}" x2="${W - padR}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${padL - 6}" y="${Y(t) + 4}" class="tick" text-anchor="end">${esc(fmt(r1(t)))}</text>`;
+  for (const v of vlines) if (v.date >= from && v.date <= to) g += `<line x1="${X(v.date)}" x2="${X(v.date)}" y1="${padT}" y2="${H - padB}" class="vline"/>${narrow ? '' : `<text x="${X(v.date) + 4}" y="${padT + 10}" class="tick">${esc(v.label)}</text>`}`;
+  g += `<text x="${padL}" y="${H - 6}" class="tick">${esc(fmtShort(from))}</text><text x="${W - padR}" y="${H - 6}" class="tick" text-anchor="end">${esc(fmtShort(to))}</text>`;
+  series.forEach((s, si) => {
+    const pts = s.pts.filter(p => p.date >= from && p.date <= to); if (!pts.length) return;
+    g += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.date)},${Y(p.y)}`).join(' ')}" class="ln s${si}"/>`;
+    g += pts.map(p => `<circle cx="${X(p.date)}" cy="${Y(p.y)}" r="4" class="pt s${si}"><title>${esc(s.name)} ${esc(fmtShort(p.date))}: ${esc(fmt(p.y))}</title></circle>`).join('');
+  });
+  return g;
+}
+
+/* ---------- binding: data-bind (draft), data-sbind (sheet), data-pbind (profile) ---------- */
+function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[ks[i]]; } o[ks[ks.length - 1]] = val; }
+function getPath(obj, path) { return path.split('.').reduce((o, k) => o == null ? o : o[k], obj); }
+function readVal(el) {
+  if (el.type === 'checkbox') return el.checked;
+  if (el.dataset.num != null || el.dataset.kg != null) { if (el.value === '') return null; const n = parseFloat(el.value); return isNaN(n) ? null : el.dataset.kg != null ? U.toKg(n) : n; }
+  return el.value;
+}
+function onField(e) {
+  const el = e.target; if (!el.dataset) return;
+  if (el.dataset.bind && ui.draft) { setPath(ui.draft, el.dataset.bind, readVal(el)); ui.draftChanged = true; if (el.dataset.live != null || e.type === 'change') liveDraft(); }
+  else if (el.dataset.sbind && ui.sheet) { setPath(ui.sheet, el.dataset.sbind, readVal(el)); if ((e.type === 'change' && (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'date')) || el.dataset.live != null) renderSheet(); }
+  else if (el.dataset.ubind) { setPath(ui, el.dataset.ubind, readVal(el)); if (e.type === 'change' && (el.tagName === 'SELECT' || el.type === 'checkbox')) render(); }
+  else if (el.dataset.pbind && e.type === 'change') { const p = clone(P()); setPath(p, el.dataset.pbind, readVal(el)); Store.saveProfile(p); toast('Saved'); render(); }
+  else if (el.dataset.tbind && e.type === 'change') { const p = clone(P()); p.thresholds = p.thresholds || {}; const v = readVal(el); if (v == null) delete p.thresholds[el.dataset.tbind]; else p.thresholds[el.dataset.tbind] = v; Store.saveProfile(p); toast('Threshold saved; flags re-evaluated'); render(); }
+}
+// Live parts of the log form that depend on typed values
+function liveDraft() { const d = ui.draft; if (!d) return; const lp = document.getElementById('load-preview'); if (lp) lp.textContent = d.durationMin && d.rpe != null ? `Load ${Math.round(d.durationMin * d.rpe)}` : 'Load –';
+  document.querySelectorAll('[data-pctbw]').forEach(el => { const t = L.bench(el.dataset.pctbw); const v = d._bench && d._bench[t.id] && d._bench[t.id].value; const bw = d._bw; el.textContent = v != null && v !== '' && bw ? `${L.pctBW(t, v, bw)}% bodyweight` : ''; });
+  const w = document.getElementById('draft-warns'); if (w) w.innerHTML = draftWarnings(); }
+function draftWarnings() { const d = ui.draft; if (!d || !d.date) return ''; const s = { ...draftToSession(d), status: 'done' }; return warnList(L.checkPlacement(D, s, d.date).filter(x => !x.info)); }
+
+/* ---------- toast, sheets, rendering ---------- */
+let toastTimer = null;
+function toast(msg) { ui.toast = msg; const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
+const isTyping = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.type !== 'checkbox' && a.type !== 'file' && (a.closest('#view') || a.closest('#sheet')); };
+function openSheet(s) { ui.sheet = s; renderSheet(); }
+function closeSheet() { ui.sheet = null; renderSheet(); }
+function renderSheet() {
+  const host = $('#sheet');
+  if (!ui.sheet) { host.innerHTML = ''; host.hidden = true; document.body.classList.remove('locked'); return; }
+  const fn = SHEETS[ui.sheet.kind]; const keepScroll = host.querySelector('.sheet-body') ? host.querySelector('.sheet-body').scrollTop : 0;
+  host.hidden = false; document.body.classList.add('locked');
+  host.innerHTML = `<div class="scrim" data-act="close-sheet"></div><section class="sheet-card" role="dialog" aria-modal="true" aria-label="${esc(ui.sheet.title || '')}">
+    <header class="sheet-h"><h2>${esc(ui.sheet.title || '')}</h2><button type="button" class="icon-btn" data-act="close-sheet" aria-label="Close">${ICON.close}</button></header>
+    <div class="sheet-body">${fn ? fn(ui.sheet) : ''}</div></section>`;
+  const b = host.querySelector('.sheet-body'); if (b) b.scrollTop = keepScroll;
+}
+const VIEWS = {}; const SHEETS = {}; const ACT = {};
+function render() {
+  if (isTyping()) { ui.dirty = true; return; }
+  ui.dirty = false; charts = {};
+  const st = ui.status; const p = P();
+  let tab = ui.tab;
+  if (!p.setupDone) tab = (st.mode === 'starting' || (st.mode === 'db' && !st.profileLoaded && !st.stale)) ? 'loading' : 'setup';
+  const y = window.scrollY;
+  $('#view').innerHTML = (VIEWS[tab] || VIEWS.today)();
+  $('#nav').innerHTML = tab === 'setup' || tab === 'loading' ? '' : TABS.map(([id, label]) => `<button type="button" class="tab ${id === tab ? 'on' : ''}" data-act="tab" data-tab="${id}" ${id === tab ? 'aria-current="page"' : ''}>${ICON[id]}<span>${label}</span></button>`).join('');
+  $('#sync').innerHTML = syncHTML();
+  if (ui.lastTab === tab) window.scrollTo(0, y); ui.lastTab = tab;
+  drawCharts(); renderSheet();
+}
+function syncHTML() {
+  const s = ui.status;
+  if (s.mode === 'starting') return `<span class="sync"><i class="dot"></i>Connecting</span>`;
+  if (s.error) return `<span class="sync warn"><i class="dot"></i>Check data</span>`;
+  if (s.mode === 'local') return s.platform === 'pages' ? `<span class="sync ok"><i class="dot"></i>On this device</span>` : `<span class="sync warn"><i class="dot"></i>Device only</span>`;
+  if (s.waiting) return `<span class="sync warn"><i class="dot"></i>${s.waiting} waiting to sync</span>`;
+  if (s.pending) return `<span class="sync"><i class="dot"></i>Saving</span>`;
+  if (s.stale) return `<span class="sync warn"><i class="dot"></i>Offline copy</span>`;
+  return `<span class="sync ok"><i class="dot"></i>Saved</span>`;
+}
+const TABS = [['today', 'Today'], ['log', 'Log'], ['plan', 'Plan'], ['progress', 'Progress'], ['review', 'Review']];
+const ICON = {
+  today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+  log: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  plan: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4M15 3v4" stroke="currentColor" stroke-width="2"/></svg>',
+  progress: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V6M19 19v-5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  review: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+};
+
+/* ---------- drafts (session editor state) ---------- */
+const lastDone = type => L.sorted(D).filter(s => L.isDone(s) && (!type || s.type === type)).pop();
+const lastVenue = () => { const s = L.sorted(D).filter(s => L.isDone(s) && s.venue && s.venue.name).pop(); return s ? clone(s.venue) : { io: 'indoor', name: '' }; };
+const cfgDefaults = () => ({ style: 'flash', attempts: 1, angle: '', holds: [], moves: [], board: (P().equipment || {}).board && P().equipment.board !== 'none' ? P().equipment.board : '', boardAngle: (P().equipment || {}).boardAngle || 40, tags: false });
+function benchDraft(s) { const m = {}; for (const b of s.bench || []) m[b.testId] = { value: b.value, edgeMm: b.edgeMm, grip: b.grip }; return m; }
+function decorate(d) { d._cfg = cfgDefaults(); d._bench = benchDraft(d); d._bw = L.bwOn(D, d.date || L.today()); d._bw0 = d._bw; d._cond = (d.bench && d.bench[0] && d.bench[0].conditions) || { temp: null, notes: '' }; d.run = d.run || {}; return d; }
+function newDraft(type) {
+  const ld = lastDone(); return decorate({ id: L.uid('s_'), date: ui.day && ui.day <= L.today() ? ui.day : L.today(), time: nowTime(), type: type || (ld && ld.type !== 'running' ? ld.type : 'bouldering'), status: 'done', venue: lastVenue(),
+    durationMin: null, rpe: null, climbs: [], sets: [], bench: [], run: {}, notes: '', warmupDone: false, _isNew: true });
+}
+function draftFromPlan(s) {
+  const d = decorate(clone(s)); d._baseRev = s.rev; d._fromPlan = true; d.time = s.time || nowTime(); d.durationMin = s.planned.durationMin; d.rpe = null;
+  if (!(d.sets || []).length) d.sets = (s.planned.items || []).filter(i => i.kind === 'hang' || i.kind === 'ex').map(i => clone(i));
+  if (s.type === 'benchmark') for (const t of L.BENCH.filter(t => L.hasEquipment(P(), t.requires))) d._bench[t.id] = d._bench[t.id] || { value: null, edgeMm: t.id === 'maxhang' ? 20 : null, grip: t.id === 'maxhang' ? 'half crimp' : null };
+  const r = (s.planned.items || []).find(i => i.kind === 'run'); if (r) d.durationMin = r.min;
+  return d;
+}
+function draftRepeat(last) { const d = newDraft(last.type); d.durationMin = last.durationMin; d.sets = clone(last.sets || []); d.venue = clone(last.venue || d.venue); d.templateName = last.templateName; d._repeatOf = last.id; return d; }
+function draftEdit(s) { const d = decorate(clone(s)); d._baseRev = s.rev; return d; }
+function draftToSession(d) {
+  const s = Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith('_')));
+  if (d.type === 'benchmark' || Object.values(d._bench || {}).some(b => b && b.value != null && b.value !== '')) {
+    s.bench = Object.entries(d._bench || {}).filter(([, b]) => b && b.value != null && b.value !== '').map(([id, b]) => ({ testId: id, value: +b.value, edgeMm: b.edgeMm ?? null, grip: b.grip ?? null, protocol: L.bench(id).protocol, bwKg: d._bw ?? null, conditions: { temp: d._cond.temp ?? null, notes: d._cond.notes || '' } }));
+  }
+  if (s.type !== 'running') delete s.run;
+  if (!L.TYPES.find(t => t.id === s.type && ['bouldering', 'board', 'routes'].includes(t.id))) s.climbs = s.climbs || [];
+  return s;
+}
+function startLog(d) { ui.draft = d; ui.draftChanged = false; ui.draftConflict = false; if (location.hash !== '#log') location.hash = 'log'; else render(); }
+
+/* Views: loading, setup, today, log */
+const ledCls = s => { const st = sessionStatus(s); return st === 'done' ? 'hand' : st === 'modified' ? 'hand mod' : st === 'skipped' ? 'foot' : st === 'missed' ? 'finish' : 'start'; };
+const sessionsOn = d => L.sorted(D).filter(s => s.date === d);
+const uchip = (label, path, val, cur, num) => chip(label, 'uset', { path, val, ...(num ? { num: 1 } : {}) }, String(cur) === String(val));
+const dchip = (label, path, val, cur, num) => chip(label, 'dset', { path, val, ...(num ? { num: 1 } : {}) }, String(cur) === String(val));
+const pchip = (label, path, val, cur, num) => chip(label, 'pset', { path, val, ...(num ? { num: 1 } : {}) }, String(cur) === String(val));
+const schip = (label, path, val, cur, num) => chip(label, 'sset', { path, val, ...(num ? { num: 1 } : {}) }, String(cur) === String(val));
+const field = (label, inner, hint = '') => `<label class="field"><span>${label}</span>${inner}${hint ? `<small class="muted">${hint}</small>` : ''}</label>`;
+const numIn = (bind, val, attrs = '') => `<input inputmode="decimal" type="number" step="any" ${bind} data-num value="${esc(val ?? '')}" ${attrs}>`;
+
+VIEWS.loading = () => `<section class="band"><p class="lead">Loading your training log…</p></section>`;
+
+/* ---------- first-run setup (PRF-01..03, PLAN-01) ---------- */
+VIEWS.setup = () => {
+  const s = ui.setup || (ui.setup = { boulderScale: 'V', units: 'kg', bw: null, eq: { hangboard: true, edges: '20, 15, 10', board: 'none', boardAngle: 40, pullupBar: true, weights: false, gauge: false },
+    av: { 0: 60, 1: 0, 2: 60, 3: 0, 4: 60, 5: 120, 6: 0 }, limitV: '', goal: { type: 'outcome', title: '', metric: 'grade', target: '', deadline: L.addDays(L.today(), 84) }, focus: 'base', weeks: 4, fill: true, err: '' });
+  const ws = L.weekStart(L.today());
+  return `<section class="band setup">
+  <h1>Set up your tracker</h1>
+  <p class="lead">Two minutes now so the planner only suggests what you can do, on the days you can do it. Everything can be changed later in Settings.</p>
+  <div class="card"><h2>Climbing</h2>
+    <p class="small muted">v1 covers bouldering and board climbing. Sport climbing arrives in v2.</p>
+    <div class="row">${chip('Bouldering', 'noop', {}, true)}${chip('Board', 'noop', {}, true)}${chip('Sport (v2)', 'noop', {}, false, 'disabled')}</div>
+    <div class="grid2">${field('Grade scale', `<div class="row">${uchip('V scale', 'setup.boulderScale', 'V', s.boulderScale)}${uchip('Font', 'setup.boulderScale', 'Font', s.boulderScale)}</div>`)}
+    ${field('Units', `<div class="row">${uchip('kg', 'setup.units', 'kg', s.units)}${uchip('lb', 'setup.units', 'lb', s.units)}</div>`)}</div>
+    ${field(`Bodyweight today (${s.units})`, `<input type="number" inputmode="decimal" step="any" data-ubind="setup.bw" data-num value="${esc(s.bw ?? '')}">`, 'Needed for % bodyweight on hang and pull-up tests.')}
+    ${field('Hardest boulder grade you send now (optional)', `<select data-ubind="setup.limitV"><option value="">Not sure</option>${L.V_GRADES.map(v => `<option value="${v}" ${String(s.limitV) === String(v) ? 'selected' : ''}>${esc(L.vToDisplay(v, s.boulderScale))}</option>`).join('')}</select>`, 'Used to count near-limit attempts until you have logged some sends.')}
+  </div>
+  <div class="card"><h2>Equipment</h2>
+    <div class="row wrap">${chip('Hangboard', 'utoggle', { path: 'setup.eq.hangboard' }, s.eq.hangboard)}${chip('Pull-up bar', 'utoggle', { path: 'setup.eq.pullupBar' }, s.eq.pullupBar)}${chip('Weights', 'utoggle', { path: 'setup.eq.weights' }, s.eq.weights)}${chip('Force gauge', 'utoggle', { path: 'setup.eq.gauge' }, s.eq.gauge)}</div>
+    ${s.eq.hangboard ? field('Hangboard edges (mm)', `<input data-ubind="setup.eq.edges" value="${esc(s.eq.edges)}">`) : ''}
+    ${field('Training board', `<div class="row wrap">${['none', 'Kilter', 'Moon', 'Tension', 'Other'].map(b => uchip(b === 'none' ? 'None' : b, 'setup.eq.board', b, s.eq.board)).join('')}</div>`)}
+    ${s.eq.board !== 'none' ? field('Usual board angle (°)', `<input type="number" inputmode="numeric" data-ubind="setup.eq.boardAngle" data-num value="${esc(s.eq.boardAngle)}">`) : ''}
+  </div>
+  <div class="card"><h2>When you can train</h2><p class="small muted">Minutes available each day. The planner only schedules into these.</p>
+    ${L.DOW.map((dn, i) => `<div class="avail"><span>${dn}</span><div class="row">${[0, 45, 60, 90, 120].map(m => uchip(m ? m + '' : 'Off', `setup.av.${i}`, m, s.av[i], true)).join('')}</div></div>`).join('')}
+  </div>
+  <div class="card"><h2>First goal</h2>
+    <div class="row">${[['outcome', 'Send a grade'], ['performance', 'Get stronger'], ['process', 'Train consistently']].map(([v, l]) => uchip(l, 'setup.goal.type', v, s.goal.type)).join('')}</div>
+    ${s.goal.type === 'outcome' ? field('Target grade', `<select data-ubind="setup.goal.target">${L.V_GRADES.map(v => `<option value="${v}" ${String(s.goal.target) === String(v) ? 'selected' : ''}>${esc(L.vToDisplay(v, s.boulderScale))}</option>`).join('')}</select>`)
+      : s.goal.type === 'performance' ? field(`Max hang target (${s.units} added, 10 s on 20 mm)`, `<input type="number" inputmode="decimal" data-ubind="setup.goal.target" data-num value="${esc(s.goal.target)}">`)
+      : field('Sessions per week', `<input type="number" inputmode="numeric" data-ubind="setup.goal.target" data-num value="${esc(s.goal.target)}">`)}
+    ${field('Deadline', `<input type="date" data-ubind="setup.goal.deadline" value="${esc(s.goal.deadline)}">`)}
+  </div>
+  <div class="card"><h2>First training block</h2>
+    <p class="small muted">Starts Monday ${esc(fmtShort(ws))}. A benchmark retest is scheduled on its last available day.</p>
+    ${field('Focus', `<div class="row wrap">${L.FOCI.filter(f => f.id !== 'rest').map(f => uchip(f.label, 'setup.focus', f.id, s.focus)).join('')}</div>`)}
+    ${field('Length', `<div class="row">${[3, 4, 5, 6].map(w => uchip(w + ' weeks', 'setup.weeks', w, s.weeks, true)).join('')}</div>`)}
+    <label class="check"><input type="checkbox" data-ubind="setup.fill" ${s.fill ? 'checked' : ''}> Plan the rest of this week for me</label>
+  </div>
+  <p class="small muted">This tracker is a training log, not medical advice. Its flags are rules of thumb with published sources (see Settings), and it never diagnoses an injury.</p>
+  ${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}
+  ${btn('Start training', 'finish-setup', {}, 'primary big')}
+  </section>`;
+};
+
+/* ---------- Today ---------- */
+VIEWS.today = () => {
+  const today = L.today(), T = L.T(D), ws = L.weekStart(today), sel = ui.day || today;
+  const block = L.blockFor(D, today), season = L.seasonFor(D, block);
+  const flags = L.flags(D, today, T), wc = L.weekCheck(D, ws, T);
+  const days = [...Array(7)].map((_, i) => L.addDays(ws, i));
+  const strip = days.map(d => { const ss = sessionsOn(d); return `<button type="button" class="day ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-act="day" data-date="${d}" aria-label="${esc(fmtDay(d))}">
+    <span class="dn">${L.DOW[L.dow(d)].slice(0, 2)}</span><b>${L.parseD(d).getDate()}</b><span class="leds">${ss.length ? ss.map(s => `<i class="led led-${ledCls(s)}"></i>`).join('') : '<i class="led led-off"></i>'}</span></button>`; }).join('');
+  const list = sessionsOn(sel);
+  const lastTypes = [...new Map(L.sorted(D).filter(L.isDone).reverse().map(s => [s.type, s])).values()].slice(0, 3);
+  const climbSet = L.climbDays(D); const streak = L.streakEnding(climbSet, today) || L.streakEnding(climbSet, L.addDays(today, -1));
+  const done = new Set(D.sessions.filter(s => L.isDone(s) && s.date >= ws && s.date <= today && !['rest', 'mobility'].includes(s.type)).map(s => s.date));
+  const rest = L.diffDays(ws, today) + 1 - done.size;
+  const goals = (D.goals || []).filter(g => g.status !== 'done' && g.status !== 'dropped');
+  const conflicts = D.sessions.filter(s => s.conflict);
+  return `<section class="band hero">
+    <p class="eyebrow">${esc(fmtDay(today))}</p>
+    <h1>${block ? `${esc(L.focusLabel(block.focus))} block, week ${L.weekOfBlock(block, today)} of ${L.blockWeeks(block)}` : 'No training block today'}</h1>
+    <p class="muted">${season ? esc(season.name) + ' · ' : ''}${block ? `ends ${esc(fmtShort(block.end))}` : `${btn('Plan a block', 'tab', { tab: 'plan' }, 'link')}`}</p>
+    <div class="week" role="group" aria-label="This week">${strip}</div>
+    <div class="legend small muted"><span><i class="led led-start"></i>planned</span><span><i class="led led-hand"></i>done</span><span><i class="led led-foot"></i>skipped</span><span><i class="led led-finish"></i>missed</span></div>
+  </section>
+  <section class="band">
+    ${conflicts.map(s => conflictBanner(s)).join('')}
+    <div class="sec-h"><h2>${sel === today ? 'Today' : esc(fmtDay(sel))}</h2>${sel !== today ? btn('Back to today', 'day', { date: today }, 'link') : ''}</div>
+    ${list.length ? list.map(s => sessionCard(s)).join('') : `<div class="card empty-day"><p>${sel > today ? 'Nothing planned.' : 'Nothing logged yet.'}</p>
+      ${sel <= today ? `<div class="row wrap">${btn('Log a session', 'log-new', {}, 'primary')}${lastTypes.map(s => btn('Repeat ' + esc(sessionTitle(s).toLowerCase()), 'log-repeat', { id: s.id })).join('')}</div>` : btn('Add a session', 'add', { date: sel })}</div>`}
+    ${list.length && sel <= today ? `<div class="row">${btn('Log another session', 'log-new', {}, 'ghost')}</div>` : ''}
+  </section>
+  <section class="band">
+    <div class="sec-h"><h2>Flags</h2><span class="count">${flags.length}</span></div>
+    ${flags.length ? flags.map(flagCard).join('') : `<p class="muted">No flags. Load, finger load, spacing and pain are all inside your limits.</p>`}
+  </section>
+  <section class="band two">
+    <div class="card"><h2>This week</h2>${loadPanel(wc, T)}
+      <div class="kv"><span>Climbing days in a row</span><b>${streak}</b><span class="muted">limit ${T.maxConsecutive}</span></div>
+      <div class="kv"><span>Rest days so far</span><b>${rest}</b><span class="muted">of ${L.diffDays(ws, today) + 1} days</span></div></div>
+    <div class="card"><h2>Goals</h2>${goals.length ? goals.map(goalRow).join('') : `<p class="muted">No active goals.</p>`}${btn('Add a goal', 'goal-new', {}, 'link')}</div>
+  </section>
+  <section class="band"><div class="row wrap">${btn('Log pain', 'pain', {}, 'ghost')}${btn('Bodyweight', 'bw', {}, 'ghost')}${btn('Import runs', 'runs', {}, 'ghost')}</div>
+    <p class="small muted note">Not medical advice. Flags are rules of thumb with sources listed in Settings.</p></section>`;
+};
+function loadPanel(wc, T) {
+  if (wc.baseWeeks < 2) return `<div class="kv"><span>Load so far</span><b>${Math.round(wc.load)}</b><span class="muted">RPE × min</span></div><div class="kv"><span>Finger load</span><b>${Math.round(wc.finger)}</b><span class="muted">${wc.tut} s hanging · ${wc.near} limit tries</span></div>
+    <p class="small muted">Spike flags start once you have 2 weeks of logs to compare against.</p>`;
+  const gauge = (v, avg, ratio) => { const max = Math.max(v, avg * ratio) * 1.15 || 1; return `<div class="gauge"><i style="width:${Math.min(100, 100 * v / max)}%" class="${v >= avg * ratio ? 'over' : ''}"></i><b style="left:${100 * avg / max}%" title="4-week average"></b><b class="lim" style="left:${100 * avg * ratio / max}%" title="flag line"></b></div>`; };
+  return `<div class="kv"><span>Load</span><b>${Math.round(wc.load)}</b><span class="muted">avg ${Math.round(wc.chronic)} · ${r1(wc.ratio)}×</span></div>${gauge(wc.load, wc.chronic, T.spikeRatio)}
+    <div class="kv"><span>Finger load</span><b>${Math.round(wc.finger)}</b><span class="muted">avg ${Math.round(wc.fChronic || 0)}${wc.fRatio != null && isFinite(wc.fRatio) ? ' · ' + r1(wc.fRatio) + '×' : ''}</span></div>${gauge(wc.finger, wc.fChronic || 0, T.fingerSpikeRatio)}
+    <p class="small muted">Tick = 4-week average, magenta tick = flag line.</p>`;
+}
+function goalRow(g) {
+  const p = L.goalProgress(D, g); const fmt = v => v == null ? '–' : g.metric === 'grade' ? L.vToDisplay(v, scale()) : String(g.metric).startsWith('bench:') && (L.bench(g.metric.slice(6)) || {}).bw ? U.w(v) + ' ' + U.u() : v;
+  return `<div class="goal"><div class="kv"><span>${esc(g.title || 'Goal')}</span><b>${esc(fmt(p.current))}</b><span class="muted">of ${esc(fmt(p.target))}${p.daysLeft != null ? ` · ${p.daysLeft >= 0 ? p.daysLeft + ' days left' : 'past deadline'}` : ''}</span></div>${meter(p.pct || 0, 100)}<button type="button" class="link small" data-act="goal-edit" data-id="${esc(g.id)}">Edit</button></div>`;
+}
+function conflictBanner(s) {
+  const t = s.conflict.theirs || {};
+  return `<div class="card conflict"><strong>${esc(sessionTitle(s))} on ${esc(fmtShort(s.date))} was edited in two places.</strong>
+    <p class="small">This version: ${sessionSummary(s)}. Other version: ${sessionSummary({ ...t, status: t.status || 'done' })}.</p>
+    <div class="row">${btn('Keep this version', 'conflict-keep', { id: s.id })}${btn('Use the other version', 'conflict-theirs', { id: s.id })}</div></div>`;
+}
+function sessionCard(s, opts = {}) {
+  const st = sessionStatus(s); const planned = s.status === 'planned';
+  return `<article class="card sess">
+    <div class="sess-h"><span class="led big led-${ledCls(s)}"></span><div class="grow"><h3>${esc(sessionTitle(s))}</h3><p class="muted small">${opts.date ? esc(fmtDay(s.date)) + ' · ' : ''}${sessionSummary(s)}</p></div>${pill(st)}</div>
+    ${planned && s.planned ? `<ul class="targets">${(s.planned.items || []).map(i => `<li><span>${esc(i.name)}</span><span>${esc(L.itemTarget(i))}</span></li>`).join('')}</ul>${s.planned.warmup ? `<p class="small muted">Warm-up: ${esc(s.planned.warmup)}</p>` : ''}` : ''}
+    <div class="row wrap">${planned ? btn('Log it', 'log-plan', { id: s.id }, 'primary') + btn('Skip', 'skip', { id: s.id }) + btn('Move', 'move', { id: s.id })
+      : s.status === 'skipped' ? btn('Undo skip', 'unskip', { id: s.id }) + btn('Move', 'move', { id: s.id }) : btn('Edit', 'edit', { id: s.id }) + btn('Log pain', 'pain', { session: s.id })}</div>
+  </article>`;
+}
+
+/* ---------- Log (LOG-01..05, LOG-09 runs, PROG-01 benchmarks) ---------- */
+VIEWS.log = () => {
+  const d = ui.draft || (ui.draft = newDraft());
+  const climbing = ['bouldering', 'board', 'routes'].includes(d.type);
+  const setsT = ['hangboard', 'strength', 'mobility'].includes(d.type);
+  const types = L.TYPES.filter(t => t.id !== 'routes');
+  return `<section class="band">
+    <div class="sec-h"><h1>${d._isNew ? 'Log a session' : d._fromPlan ? 'Log: ' + esc(sessionTitle(d)) : 'Edit session'}</h1>${btn('Cancel', 'draft-cancel', {}, 'link')}</div>
+    ${ui.draftConflict ? `<p class="err">This session changed on another device while you were editing. Saving keeps both versions for you to choose.</p>` : ''}
+    ${d._fromPlan && d.planned ? `<div class="card plan-note"><strong>Plan</strong><ul class="targets">${(d.planned.items || []).map(i => `<li><span>${esc(i.name)}</span><span>${esc(L.itemTarget(i))}</span></li>`).join('')}</ul>
+      <p class="small muted">Targets are filled in. Change anything you did differently, then add your RPE.</p></div>` : ''}
+    <div class="card">
+      <div class="row wrap types">${types.map(t => dchip(t.label, 'type', t.id, d.type)).join('')}</div>
+      <div class="grid2">${field('Date', `<input type="date" data-bind="date" value="${esc(d.date)}" max="${L.addDays(L.today(), 0)}">`)}${field('Start time', `<input type="time" data-bind="time" value="${esc(d.time || '')}">`)}</div>
+      ${d.type !== 'rest' ? `<div class="grid2">${field('Where', `<div class="row">${dchip('Indoor', 'venue.io', 'indoor', d.venue.io)}${dchip('Outdoor', 'venue.io', 'outdoor', d.venue.io)}</div>`)}
+        ${field(d.venue.io === 'outdoor' ? 'Crag' : 'Gym', `<input data-bind="venue.name" value="${esc(d.venue.name || '')}" list="venues" autocomplete="off"><datalist id="venues">${[...new Set(D.sessions.map(s => s.venue && s.venue.name).filter(Boolean))].slice(0, 12).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}</div>` : ''}
+    </div>
+    ${d.type !== 'rest' ? `<div class="card">
+      <h2>Duration <span class="muted small">minutes</span></h2>
+      <div class="row wrap">${[30, 45, 60, 75, 90, 120].map(m => dchip(String(m), 'durationMin', m, d.durationMin, true)).join('')}
+        <span class="stepper">${btn('−5', 'dur', { delta: -5 })}<input class="num-mid" type="number" inputmode="numeric" data-bind="durationMin" data-num data-live value="${esc(d.durationMin ?? '')}" aria-label="Minutes">${btn('+5', 'dur', { delta: 5 })}</span></div>
+      <h2>Session RPE <span class="muted small">how hard was the whole session, 0–10</span></h2>
+      <div class="rpe">${[...Array(11)].map((_, i) => `<button type="button" class="${d.rpe === i ? 'on' : ''}" data-act="dset" data-path="rpe" data-val="${i}" data-num="1" aria-pressed="${d.rpe === i}">${i}</button>`).join('')}</div>
+      <p class="small"><span class="muted">${d.rpe != null ? esc(RPE_LABEL[d.rpe]) : 'Rate it about 30 minutes after you finish.'}</span> · <b id="load-preview">${d.durationMin && d.rpe != null ? 'Load ' + Math.round(d.durationMin * d.rpe) : 'Load –'}</b></p>
+    </div>` : ''}
+    ${climbing ? climbsBlock(d) : ''}
+    ${setsT ? setsBlock(d) : ''}
+    ${d.type === 'benchmark' ? benchBlock(d) : ''}
+    ${d.type === 'running' ? `<div class="card"><h2>Run</h2><div class="grid2">${field('Distance (km)', numIn('data-bind="run.distanceKm"', d.run.distanceKm))}${field('Average heart rate', numIn('data-bind="run.avgHr"', d.run.avgHr))}</div>${d.run.source ? `<p class="small muted">Imported from ${esc(d.run.source.toUpperCase())}</p>` : ''}</div>` : ''}
+    <div class="card">
+      ${L.isClimbDay(d.type) ? `<label class="check"><input type="checkbox" data-bind="warmupDone" ${d.warmupDone ? 'checked' : ''}> Warmed up properly</label>` : ''}
+      ${field('Notes', `<textarea data-bind="notes" rows="2">${esc(d.notes || '')}</textarea>`)}
+      ${btn('Log pain from this session', 'pain', { session: d.id }, 'ghost')}
+    </div>
+    <div id="draft-warns">${draftWarnings()}</div>
+    <div class="savebar">${btn(d._fromPlan ? 'Save as done' : 'Save session', 'draft-save', {}, 'primary big')}
+      ${d._fromPlan ? btn('Skip instead', 'skip', { id: d.id }) : ''}${!d._isNew && !d._fromPlan ? btn('History', 'history', { id: d.id }) + btn('Delete', 'del-session', { id: d.id }, 'danger') : ''}</div>
+  </section>`;
+};
+function climbsBlock(d) {
+  const c = d._cfg; const sc = scale(); const lim = L.limitV(D, d.date).v; const mid = lim ?? 4;
+  const vs = L.V_GRADES.filter(v => v >= Math.max(-1, mid - 5) && v <= mid + 4);
+  const grades = sc === 'Font' ? L.FONT.slice(1).filter(f => { const v = L.gradeV(f, 'Font'); return v >= Math.max(-1, mid - 5) && v <= mid + 4; }) : vs.map(L.vLabel);
+  const near = lim != null ? lim - 1 : null;
+  const list = (d.climbs || []).map((x, i) => ({ x, i })).reverse();
+  return `<div class="card">
+    <h2>Climbs <span class="muted small">${(d.climbs || []).length} logged · tap a grade to add</span></h2>
+    <div class="row wrap">${['flash', 'redpoint', 'repeat', 'attempt'].map(s => dchip(s === 'attempt' ? 'Not sent' : s[0].toUpperCase() + s.slice(1), '_cfg.style', s, c.style)).join('')}</div>
+    <div class="row"><span class="muted small">Attempts</span><span class="stepper">${btn('−', 'cfg-att', { delta: -1 })}<b class="num-mid">${c.attempts}</b>${btn('+', 'cfg-att', { delta: 1 })}</span></div>
+    ${d.type === 'board' ? `<div class="grid2">${field('Board', `<div class="row wrap">${['Kilter', 'Moon', 'Tension', 'Other'].map(b => dchip(b, '_cfg.board', b, c.board)).join('')}</div>`)}${field('Angle (°)', numIn('data-bind="_cfg.boardAngle"', c.boardAngle))}</div>`
+      : `<div class="row wrap"><span class="muted small">Angle</span>${L.ANGLES.map(a => dchip(a, '_cfg.angle', c.angle === a ? '' : a, c.angle === a ? '' : '__')).join('')}</div>`}
+    <button type="button" class="link small" data-act="dtoggle" data-path="_cfg.tags">${c.tags ? 'Hide' : 'Add'} hold and move tags</button>
+    ${c.tags ? `<div class="row wrap">${L.HOLDS.map(h => chip(h, 'cfg-tag', { field: 'holds', val: h }, c.holds.includes(h))).join('')}</div><div class="row wrap">${L.MOVES.map(m => chip(m, 'cfg-tag', { field: 'moves', val: m }, c.moves.includes(m))).join('')}</div>` : ''}
+    <div class="grades">${grades.map(g => { const v = L.gradeV(g, sc); return `<button type="button" class="grade ${near != null && v >= near ? 'near' : ''}" data-act="climb-add" data-grade="${esc(g)}">${esc(g)}</button>`; }).join('')}</div>
+    ${lim != null ? `<p class="small muted">Outlined grades count as near-limit finger load (your limit: ${esc(L.vToDisplay(lim, sc))}, ${esc(L.limitV(D, d.date).basis)}).</p>` : ''}
+    <ul class="climbs">${list.map(({ x, i }) => `<li><span class="g">${esc(L.displayGrade(x.grade, x.scale, sc))}</span><span class="grow small">${esc([x.sent ? (x.style || 'sent') : 'not sent', x.board ? `${x.board} ${x.boardAngle || ''}°` : x.angle, ...(x.holds || []), ...(x.moves || [])].filter(Boolean).join(' · '))}</span>
+      <span class="ctl"><span class="stepper" title="attempts">${btn('−', 'climb-att', { i, delta: -1 })}<b class="num-mid" aria-label="attempts">${x.attempts}×</b>${btn('+', 'climb-att', { i, delta: 1 })}</span>
+      ${chip(x.sent ? 'Sent' : 'Not sent', 'climb-sent', { i }, x.sent)}<button type="button" class="icon-btn" data-act="climb-del" data-i="${i}" aria-label="Remove climb">${ICON.close}</button></span></li>`).join('')}</ul>
+  </div>`;
+}
+function setsBlock(d) {
+  const planned = d.planned ? d.planned.items || [] : [];
+  const row = (x, i) => { const tgt = planned.find(p => p.name === x.name); const b = k => `data-bind="sets.${i}.${k}"`;
+    return `<div class="setrow"><div class="row"><input class="grow" ${b('name')} value="${esc(x.name || '')}" aria-label="Exercise name"><button type="button" class="icon-btn" data-act="set-del" data-i="${i}" aria-label="Remove">${ICON.close}</button></div>
+    ${tgt ? `<p class="small muted">Target: ${esc(L.itemTarget(tgt))}</p>` : ''}
+    ${x.kind === 'hang' ? `<div class="grid4">${field('Sets', numIn(b('sets'), x.sets))}${field('Reps', numIn(b('reps'), x.reps))}${field('Hang s', numIn(b('hangS'), x.hangS))}${field('Edge mm', numIn(b('edgeMm'), x.edgeMm))}
+      ${field(`Added ${U.u()}`, `<input type="number" inputmode="decimal" step="any" ${b('addedKg')} data-kg value="${esc(U.w(x.addedKg))}">`)}${field('Rest reps s', numIn(b('restRepS'), x.restRepS))}${field('Rest sets s', numIn(b('restSetS'), x.restSetS))}
+      ${field('Grip', `<select ${b('grip')}>${L.GRIPS.map(g => `<option ${x.grip === g ? 'selected' : ''}>${g}</option>`).join('')}</select>`)}</div>`
+      : `<div class="grid4">${field('Sets', numIn(b('sets'), x.sets))}${field('Reps', numIn(b('reps'), x.reps))}${field(`Load ${U.u()}`, `<input type="number" inputmode="decimal" step="any" ${b('loadKg')} data-kg value="${esc(U.w(x.loadKg))}">`)}</div>`}</div>`; };
+  return `<div class="card"><h2>Exercises</h2>${(d.sets || []).map(row).join('') || '<p class="muted small">No exercises yet.</p>'}
+    <div class="row wrap">${btn('+ Hang', 'set-add', { kind: 'hang' })}${btn('+ Exercise', 'set-add', { kind: 'ex' })}${(d.sets || []).length ? btn('Repeat last row', 'set-copy') : ''}</div></div>`;
+}
+function benchBlock(d) {
+  const tests = L.BENCH.filter(t => L.hasEquipment(P(), t.requires));
+  return `<div class="card"><h2>Benchmarks</h2><p class="small muted">Same protocol, same warm-up, every time. Record conditions so tests stay comparable.</p>
+    <div class="grid2">${field(`Bodyweight today (${U.u()})`, `<input type="number" inputmode="decimal" step="any" data-bind="_bw" data-kg data-live value="${esc(U.w(d._bw))}">`)}${field('Temperature (°C)', numIn('data-bind="_cond.temp"', d._cond.temp))}</div>
+    ${field('Conditions', `<input data-bind="_cond.notes" value="${esc(d._cond.notes || '')}" placeholder="e.g. evening, home board, humid">`)}
+    ${tests.map(t => { const b = (d._bench[t.id] = d._bench[t.id] || { value: null, edgeMm: t.id === 'maxhang' ? 20 : null, grip: t.id === 'maxhang' ? 'half crimp' : null });
+      return `<div class="bench"><div class="kv"><strong>${esc(t.name)}</strong><span class="muted small">${esc(t.unit === 'kg added' ? U.u() + ' added' : t.unit)}</span></div><p class="small muted">${esc(t.protocol)}</p>
+      <div class="grid4">${field('Result', `<input type="number" inputmode="decimal" step="any" data-bind="_bench.${t.id}.value" ${t.bw ? 'data-kg' : 'data-num'} data-live value="${esc(t.bw ? U.w(b.value) : b.value ?? '')}">`)}
+      ${t.id === 'maxhang' ? field('Edge mm', numIn(`data-bind="_bench.${t.id}.edgeMm"`, b.edgeMm)) + field('Grip', `<select data-bind="_bench.${t.id}.grip">${L.GRIPS.map(g => `<option ${b.grip === g ? 'selected' : ''}>${g}</option>`).join('')}</select>`) : ''}</div>
+      ${t.bw ? `<p class="small"><b data-pctbw="${t.id}"></b></p>` : ''}</div>`; }).join('')}
+    ${tests.length < L.BENCH.length ? `<p class="small muted">Hidden: ${L.BENCH.filter(t => !tests.includes(t)).map(t => esc(t.name)).join(', ')} (needs equipment you have not listed).</p>` : ''}</div>`;
+}
+
+/* Views: plan, progress, review, settings */
+
+/* ---------- Plan (PLAN-01..04, PROG-02) ---------- */
+VIEWS.plan = () => {
+  const today = L.today(); const ws = ui.weekWs || L.weekStart(today); const we = L.addDays(ws, 6);
+  const block = L.blockFor(D, ws) || L.blockFor(D, we); const season = L.seasonFor(D, block);
+  const avail = P().availability || {}; const comp = L.weekCompliance(D, ws, today);
+  const blocks = (D.blocks || []).slice().sort((a, b) => a.start.localeCompare(b.start));
+  const offPlan = D.sessions.filter(s => L.isDone(s) && !L.blockFor(D, s.date)).length;
+  const days = [...Array(7)].map((_, i) => L.addDays(ws, i));
+  return `<section class="band">
+    <div class="sec-h"><h1>Plan</h1>${btn('New block', 'block-new', {}, 'ghost')}</div>
+    ${block ? `<div class="card blockcard"><p class="eyebrow">${season ? esc(season.name) : 'Season'}</p><h2>${esc(L.focusLabel(block.focus))} block · ${esc(fmtShort(block.start))} to ${esc(fmtShort(block.end))}</h2>
+      <p class="small muted">Goals: ${(block.goalIds || []).map(id => (D.goals.find(g => g.id === id) || {}).title).filter(Boolean).map(esc).join(', ') || 'none linked'} · Retest: ${(() => { const b = L.batteryFor(D, block); return b ? esc(fmtShort(b.date)) + ' (' + esc(sessionStatus(b)) + ')' : 'not scheduled'; })()}</p>
+      <div class="row">${btn('Edit block', 'block-edit', { id: block.id })}${btn('Plan this week for me', 'fill', { ws }, 'primary')}</div></div>`
+      : `<div class="card"><p>This week is not inside a training block, so new sessions have no week, block or season yet.</p>${btn('Create a block', 'block-new', {}, 'primary')}</div>`}
+    <div class="weeknav">${btn('‹', 'week-nav', { delta: -7 }, 'icon')}<div><strong>Week of ${esc(fmtShort(ws))}</strong><span class="muted small">${block ? `week ${L.weekOfBlock(block, ws < block.start ? block.start : ws)} of ${L.blockWeeks(block)}` : 'outside any block'}</span></div>${btn('›', 'week-nav', { delta: 7 }, 'icon')}</div>
+    <p class="small compl">${comp.planned ? `<b>${comp.pct != null ? comp.pct + '%' : '–'}</b> done of what was due · ${comp.done} done, ${comp.modified} modified, ${comp.skipped} skipped, ${comp.missed} missed, ${comp.upcoming} to come` : 'Nothing planned this week yet.'}</p>
+    <ol class="days">${days.map(d => { const ss = sessionsOn(d); const m = +avail[L.dow(d)] || 0;
+      return `<li class="${d === today ? 'today' : ''}"><div class="day-h"><strong>${esc(fmtDay(d))}</strong><span class="muted small">${m ? m + ' min free' : 'unavailable'}</span>${btn('+ Add', 'add', { date: d }, 'link')}</div>
+        ${ss.map(s => `<button type="button" class="plan-s" data-act="session" data-id="${esc(s.id)}"><span class="led led-${ledCls(s)}"></span><span class="grow">${esc(sessionTitle(s))}<small class="muted">${sessionSummary(s)}</small></span>${pill(sessionStatus(s))}</button>`).join('')}</li>`; }).join('')}</ol>
+    ${comp.rows.length ? `<h2>Target vs actual</h2><table class="stack"><thead><tr><th>Day</th><th>Exercise</th><th>Target</th><th>Actual</th></tr></thead><tbody>${comp.rows.map(r => `<tr class="${r.match ? '' : 'miss'}"><td>${esc(fmtShort(r.date))}</td><td>${esc(r.name)}</td><td>${esc(r.target)}</td><td>${esc(r.actual)}${r.match ? '' : ' <span class="pill p-modified">changed</span>'}</td></tr>`).join('')}</tbody></table>` : ''}
+  </section>
+  <section class="band">
+    <div class="sec-h"><h2>Blocks</h2></div>
+    ${blocks.length ? `<ol class="blocks">${blocks.map(b => `<li class="${b === block ? 'on' : ''}"><button type="button" class="plan-s" data-act="block-edit" data-id="${esc(b.id)}"><span class="grow"><b>${esc(L.focusLabel(b.focus))}</b> <span class="muted small">${esc(fmtShort(b.start))} to ${esc(fmtShort(b.end))} · ${L.blockWeeks(b)} weeks · ${esc((L.seasonFor(D, b) || {}).name || '')}</span></span></button></li>`).join('')}</ol>` : '<p class="muted">No blocks yet.</p>'}
+    ${offPlan ? `<p class="small muted">${offPlan} logged session${offPlan > 1 ? 's fall' : ' falls'} outside every block. Extend or add a block to cover ${offPlan > 1 ? 'them' : 'it'}.</p>` : ''}
+  </section>
+  <section class="band">
+    <div class="sec-h"><h2>Session templates</h2>${btn('New template', 'tpl-new', {}, 'ghost')}</div>
+    <ul class="tpls">${L.templates(D).map(t => { const ok = L.hasEquipment(P(), t.requires);
+      return `<li class="${ok ? '' : 'off'}"><div class="grow"><b>${esc(t.name)}</b><small class="muted">${esc(L.typeLabel(t.type))} · ${t.durationMin} min · RPE ${t.rpe}${t.finger ? ' · finger load' : ''}${ok ? '' : ' · needs ' + esc(t.requires.join(', '))}</small></div>
+        ${t.id.startsWith('bt_') ? btn('Copy to edit', 'tpl-dup', { id: t.id }, 'link') : btn('Edit', 'tpl-edit', { id: t.id }, 'link')}</li>`; }).join('')}</ul>
+  </section>`;
+};
+
+/* ---------- Progress (PROG-03, PROG-04, INJ-02 chart, LOAD trend) ---------- */
+VIEWS.progress = () => {
+  const today = L.today(), T = L.T(D), ws = L.weekStart(today); const pr = ui.prog; const sc = scale();
+  const series = L.weeklySeries(D, ws, 12, T);
+  const labels = series.map(w => fmtShort(w.ws).replace(' ', ' '));
+  charts.loadc = (W, H) => barLine(W, H, { labels, bars: series.map(w => w.load), line: series.map(w => w.chronic), hi: series.map(w => w.spike) });
+  charts.fingc = (W, H) => barLine(W, H, { labels, bars: series.map(w => w.finger), line: series.map(w => w.fChronic), hi: series.map(w => w.fSpike) });
+  const from = pr.period === 'all' ? null : L.addDays(today, -(+pr.period));
+  const pyr = L.pyramid(D, { from, to: today, io: pr.io, discipline: pr.disc });
+  const maxN = Math.max(1, ...pyr.rows.map(r => r.sends + r.fails));
+  const tests = L.BENCH.filter(t => L.benchSeries(D, t.id).length || L.hasEquipment(P(), t.requires));
+  const test = L.bench(pr.test) || tests[0]; const ser = test ? L.benchSeries(D, test.id) : [];
+  const usePct = pr.pct && test && test.bw; const vals = ser.map(x => ({ date: x.date, y: usePct ? x.pct : test.bw ? U.w(x.value) : x.value })).filter(p => p.y != null);
+  const bFrom = vals.length ? L.addDays(vals[0].date, -14) : L.addDays(today, -84); const bTo = vals.length ? L.addDays(vals[vals.length - 1].date, 14) : today;
+  const vlines = (D.blocks || []).map(b => ({ date: b.start, label: L.focusLabel(b.focus) }));
+  if (vals.length) charts.benchc = (W, H) => lineChart(W, H, { series: [{ name: test.name, pts: vals }], from: bFrom, to: bTo, yMin: null, vlines, fmt: v => usePct ? v + '%' : v });
+  const sites = [...L.painBySite(D).values()].filter(l => L.diffDays(l[l.length - 1].date, today) <= 84);
+  const pFrom = L.addDays(today, -84);
+  if (sites.length) charts.painc = (W, H) => lineChart(W, H, { series: sites.slice(0, 4).map(l => ({ name: L.siteLabel(l[0]), pts: l.map(p => ({ date: p.date, y: +p.severity })) })), from: pFrom, to: today, yMin: 0, yMax: 10 });
+  const bws = (D.bodyweight || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  if (bws.length > 1) charts.bwc = (W, H) => lineChart(W, H, { series: [{ name: 'Bodyweight', pts: bws.map(b => ({ date: b.date, y: U.w(b.kg) })) }], from: bws[0].date, to: bws[bws.length - 1].date, yMin: null });
+  return `<section class="band">
+    <h1>Progress</h1>
+    <div class="card"><h2>Weekly load <span class="muted small">RPE × minutes</span></h2>${chart('loadc', 200, charts.loadc, 'Weekly load, last 12 weeks')}
+      <p class="small muted">Bars: each week. Line: average of the previous 4 weeks. Magenta bars crossed your ${T.spikeRatio}× flag line.</p>
+      <h2>Finger load <span class="muted small">hang seconds + ${T.nearLimitWeight} per near-limit attempt</span></h2>${chart('fingc', 170, charts.fingc, 'Weekly finger load, last 12 weeks')}</div>
+  </section>
+  <section class="band">
+    <div class="card"><h2>Grade pyramid</h2>
+      <div class="row wrap">${[['28', '4 wk'], ['84', '12 wk'], ['365', '1 yr'], ['all', 'All']].map(([v, l]) => uchip(l, 'prog.period', v, pr.period)).join('')}</div>
+      <div class="row wrap">${[['all', 'Indoor + outdoor'], ['indoor', 'Indoor'], ['outdoor', 'Outdoor']].map(([v, l]) => uchip(l, 'prog.io', v, pr.io)).join('')}<span class="sep"></span>${[['all', 'Boulder + board'], ['bouldering', 'Boulder'], ['board', 'Board']].map(([v, l]) => uchip(l, 'prog.disc', v, pr.disc)).join('')}</div>
+      ${pyr.rows.length ? `<div class="kv"><span>Consistent grade <small class="muted">(${T.consistentN}+ sends)</small></span><b>${esc(L.vToDisplay(pyr.consistent, sc))}</b><span class="muted">hardest ${esc(L.vToDisplay(pyr.hardest, sc))}</span></div>
+        <div class="pyr">${pyr.rows.map(r => `<div class="pr"><span class="g">${esc(L.vToDisplay(r.v, sc))}</span><div class="bars"><i class="s" style="width:${100 * r.sends / maxN}%"></i><i class="f" style="width:${100 * r.fails / maxN}%"></i></div><span class="n">${r.sends}<small class="muted">/${r.sends + r.fails}</small></span></div>`).join('')}</div>
+        <p class="small muted">Solid: sends. Light: climbs not sent. Number: sends / climbs logged.</p>
+        <p class="small">Sends by style: ${Object.entries(pyr.styles).map(([k, v]) => `${esc(k)} ${v}`).join(' · ') || '–'}</p>` : empty('No climbs in this range yet.')}
+    </div>
+  </section>
+  <section class="band">
+    <div class="card"><h2>Benchmarks</h2>
+      <div class="row wrap">${tests.map(t => uchip(t.name, 'prog.test', t.id, test && test.id)).join('')}</div>
+      ${test && test.bw ? `<div class="row">${uchip(`Raw (${U.u()} added)`, 'prog.pct', 'false', String(!!pr.pct))}${uchip('% bodyweight', 'prog.pct', 'true', String(!!pr.pct))}</div>` : ''}
+      ${vals.length ? chart('benchc', 220, charts.benchc, test.name + ' over time') + `<p class="small muted">Dashed lines mark block starts.</p>
+        <table class="stack"><thead><tr><th>Date</th><th>Result</th><th>% BW</th><th>BW</th><th>Conditions</th></tr></thead><tbody>${ser.slice().reverse().map(x => `<tr><td>${esc(fmtShort(x.date))}</td><td>${esc(test.bw ? U.w(x.value) + ' ' + U.u() : x.value + ' ' + test.unit)}</td><td>${x.pct != null ? x.pct + '%' : '–'}</td><td>${x.bw ? esc(U.w(x.bw)) : '–'}</td><td>${esc([x.b.edgeMm ? x.b.edgeMm + ' mm' : '', x.b.grip, x.b.conditions && x.b.conditions.temp != null ? x.b.conditions.temp + '°C' : '', x.b.conditions && x.b.conditions.notes].filter(Boolean).join(', ') || '–')}</td></tr>`).join('')}</tbody></table>`
+        : empty(`No ${test ? esc(test.name.toLowerCase()) : ''} results yet. The battery is scheduled at the end of each block.`)}
+      <p class="small muted">${test ? 'Protocol: ' + esc(test.protocol) : ''}</p>
+    </div>
+  </section>
+  <section class="band two">
+    <div class="card"><div class="sec-h"><h2>Pain</h2>${btn('Log pain', 'pain', {}, 'link')}</div>
+      ${sites.length ? chart('painc', 180, charts.painc, 'Pain by site, last 12 weeks') + `<ul class="legend-l">${sites.slice(0, 4).map((l, i) => `<li><i class="sw s${i}"></i>${esc(L.siteLabel(l[0]))}: ${l[l.length - 1].severity}/10 on ${esc(fmtShort(l[l.length - 1].date))}</li>`).join('')}</ul>` : empty('No pain logged in the last 12 weeks.')}</div>
+    <div class="card"><div class="sec-h"><h2>Bodyweight</h2>${btn('Add', 'bw', {}, 'link')}</div>
+      ${bws.length > 1 ? chart('bwc', 150, charts.bwc, 'Bodyweight') : ''}${bws.length ? `<p class="small">Latest ${esc(U.w(bws[bws.length - 1].kg))} ${U.u()} on ${esc(fmtShort(bws[bws.length - 1].date))}</p>` : empty('No bodyweight yet.')}</div>
+  </section>`;
+};
+
+/* ---------- Review (INS-01, INS-02, INS-03) ---------- */
+VIEWS.review = () => {
+  const today = L.today(); const rv = ui.rev;
+  const tabs = `<div class="row">${uchip('Week', 'rev.view', 'week', rv.view)}${uchip('Block', 'rev.view', 'block', rv.view)}${uchip('All flags', 'rev.view', 'flags', rv.view)}</div>`;
+  if (rv.view === 'flags') { const f = L.flags(D, today); return `<section class="band"><h1>Review</h1>${tabs}${f.length ? f.map(flagCard).join('') : '<p class="muted">No flags right now.</p>'}</section>`; }
+  if (rv.view === 'block') {
+    const blocks = (D.blocks || []).slice().sort((a, b) => b.start.localeCompare(a.start));
+    const b = blocks.find(x => x.id === rv.blockId) || blocks.find(x => x.start <= today) || blocks[0];
+    if (!b) return `<section class="band"><h1>Review</h1>${tabs}${empty('No blocks yet.')}</section>`;
+    const r = L.blockReview(D, b); const bat = L.batteryFor(D, b);
+    return `<section class="band"><h1>Review</h1>${tabs}
+      <div class="row wrap">${blocks.slice(0, 6).map(x => uchip(`${L.focusLabel(x.focus)} ${fmtShort(x.start)}`, 'rev.blockId', x.id, b.id)).join('')}</div>
+      <div class="card"><h2>${esc(L.focusLabel(b.focus))} block · ${esc(fmtShort(b.start))} to ${esc(fmtShort(b.end))}</h2>
+      <p class="small muted">Before = last result before week 2 of the block; after = last result up to a week after it ends. Flat = within ±${L.T(D).flatBand}%.</p>
+      ${r.rows.length ? `<table class="stack"><thead><tr><th>Benchmark</th><th>Before</th><th>After</th><th>Change</th><th>Verdict</th></tr></thead><tbody>${r.rows.map(x => { const f = p => p ? (x.test.bw ? `${U.w(p.value)} ${U.u()}${p.pct ? ' (' + p.pct + '%)' : ''}` : `${p.value} ${x.test.unit}`) : '–';
+        return `<tr><td>${esc(x.test.name)}</td><td>${esc(f(x.before))}</td><td>${esc(f(x.after))}</td><td>${x.change != null ? (x.change > 0 ? '+' : '') + x.change + '%' : '–'}</td><td><span class="pill v-${esc(x.verdict.replace(' ', '-'))}">${esc(x.verdict)}</span></td></tr>`; }).join('')}</tbody></table>` : empty('No benchmark results yet.')}
+      ${bat ? `<p class="small">Retest ${L.isDone(bat) ? 'done' : 'scheduled'} on ${esc(fmtDay(bat.date))}. ${bat.status === 'planned' ? btn('Log it now', 'log-plan', { id: bat.id }, 'link') : ''}</p>` : ''}
+      <h2>Goals</h2>${r.goals.length ? r.goals.map(x => goalRow(x.goal)).join('') : '<p class="muted small">No goals linked to this block. Link one in Edit block.</p>'}</div></section>`;
+  }
+  const curWs = L.weekStart(today); const ws = rv.ws || L.addDays(curWs, -7);
+  const w = L.weeklyReview(D, ws, today); const isCur = ws === curWs;
+  const due = w.comp.planned - w.comp.upcoming; const head = `${w.done} session${w.done === 1 ? '' : 's'} logged${due > 0 ? `, ${w.comp.done + w.comp.modified} of ${due} planned done (${w.comp.pct}%)` : ''}, load ${Math.round(w.wc.load)}${w.wc.ratio ? ' (' + r1(w.wc.ratio) + '× average)' : ''}, ${w.flags.length} flag${w.flags.length === 1 ? '' : 's'}.`;
+  const lastExp = P().lastExport; const expDays = window.__PLATFORM === 'pages' ? 14 : 30; const expOld = !lastExp || L.diffDays(lastExp.slice(0, 10), today) > expDays;
+  return `<section class="band"><h1>Review</h1>${tabs}
+    <div class="weeknav">${btn('‹', 'rev-week', { delta: -7 }, 'icon')}<div><strong>${isCur ? 'This week so far' : 'Week of ' + esc(fmtShort(ws))}</strong><span class="muted small">${esc(fmtShort(ws))} to ${esc(fmtShort(w.we))}</span></div>${btn('›', 'rev-week', { delta: 7 }, 'icon')}</div>
+    <p class="headline">${esc(head)}</p>
+    <div class="figs">
+      <div><span>Sessions</span><b>${w.done}</b><small>${w.comp.planned} planned</small></div>
+      <div><span>Load</span><b>${Math.round(w.wc.load)}</b><small>prev week ${Math.round(w.prevWc.load)}</small></div>
+      <div><span>Finger load</span><b>${Math.round(w.wc.finger)}</b><small>prev ${Math.round(w.prevWc.finger)}</small></div>
+      <div><span>Rest days</span><b>${w.restDays}</b><small>no climbing or training</small></div>
+      <div><span>Warm-ups</span><b>${w.warmup.warm}/${w.warmup.hard}</b><small>before hard sessions</small></div>
+    </div>
+    <h2>Flags</h2>${w.flags.length ? w.flags.map(flagCard).join('') : '<p class="muted small">None.</p>'}
+    <h2>New bests</h2>${w.bests.length ? `<ul class="plain">${w.bests.map(b => `<li><b>${esc(b.label)}:</b> ${esc(b.value)}</li>`).join('')}</ul>` : '<p class="muted small">None this week.</p>'}
+    <h2>Pain</h2>${w.pain.length ? `<ul class="plain">${w.pain.map(p => `<li>${esc(p.site)}: ${p.now != null ? p.now + '/10' : 'none logged'} <span class="muted">(week before ${p.prev != null ? p.prev + '/10' : '–'})</span></li>`).join('')}</ul>` : '<p class="muted small">No pain logged.</p>'}
+    <h2>Skipped</h2>${w.skips.length ? `<ul class="plain">${w.skips.map(s => `<li>${esc(fmtShort(s.date))} ${esc(s.name)}: <b>${esc(s.reason)}</b></li>`).join('')}</ul>` : '<p class="muted small">Nothing skipped.</p>'}
+    ${w.comp.rows.length ? `<h2>Target vs actual</h2><table class="stack"><thead><tr><th>Day</th><th>Exercise</th><th>Target</th><th>Actual</th></tr></thead><tbody>${w.comp.rows.map(r => `<tr><td>${esc(fmtShort(r.date))}</td><td>${esc(r.name)}</td><td>${esc(r.target)}</td><td>${esc(r.actual)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${expOld ? `<p class="small note">No export in the last ${expDays} days. ${btn('Download a backup', 'export-json', {}, 'link')}</p>` : ''}
+  </section>`;
+};
+
+/* ---------- Settings (PRF-01, PRF-02, PRF-03, NFR-03..07) ---------- */
+VIEWS.settings = () => {
+  const p = P(); const eq = p.equipment || {}; const av = p.availability || {}; const T = L.T(D); const st = ui.status;
+  const bws = (D.bodyweight || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  return `<section class="band"><div class="sec-h"><h1>Settings</h1>${btn('Done', 'tab', { tab: 'today' }, 'link')}</div>
+    <div class="card"><h2>Profile</h2>
+      ${field('Grade scale', `<div class="row">${pchip('V scale', 'boulderScale', 'V', p.boulderScale || 'V')}${pchip('Font', 'boulderScale', 'Font', p.boulderScale)}</div>`, 'Changing it only changes how grades are shown; stored grades keep the scale you entered.')}
+      ${field('Units', `<div class="row">${pchip('kg', 'units', 'kg', p.units || 'kg')}${pchip('lb', 'units', 'lb', p.units)}</div>`)}
+      ${field('Limit grade if no recent sends', `<select data-pbind="limitV"><option value="">Not set</option>${L.V_GRADES.map(v => `<option value="${v}" ${String(p.limitV) === String(v) ? 'selected' : ''}>${esc(L.vToDisplay(v, scale()))}</option>`).join('')}</select>`)}
+      <p class="small muted">Disciplines: bouldering and board. Sport climbing arrives in v2.</p></div>
+    <div class="card"><h2>Equipment</h2><p class="small muted">The planner only proposes templates and tests this equipment supports.</p>
+      <div class="row wrap">${[['hangboard', 'Hangboard'], ['pullupBar', 'Pull-up bar'], ['weights', 'Weights'], ['gauge', 'Force gauge']].map(([k, l]) => chip(l, 'ptoggle', { path: 'equipment.' + k }, !!eq[k])).join('')}</div>
+      ${eq.hangboard ? field('Hangboard edges (mm)', `<input data-pbind="equipment.edges" value="${esc(eq.edges || '')}">`) : ''}
+      ${field('Training board', `<div class="row wrap">${['none', 'Kilter', 'Moon', 'Tension', 'Other'].map(b => pchip(b === 'none' ? 'None' : b, 'equipment.board', b, eq.board || 'none')).join('')}</div>`)}
+      ${eq.board && eq.board !== 'none' ? field('Usual angle (°)', `<input type="number" inputmode="numeric" data-pbind="equipment.boardAngle" data-num value="${esc(eq.boardAngle ?? '')}">`) : ''}</div>
+    <div class="card"><h2>Weekly availability <span class="muted small">minutes</span></h2>
+      ${L.DOW.map((dn, i) => `<div class="avail"><span>${dn}</span><div class="row">${[0, 45, 60, 90, 120].map(m => pchip(m ? String(m) : 'Off', `availability.${i}`, m, av[i] ?? 0, true)).join('')}</div></div>`).join('')}</div>
+    <div class="card"><div class="sec-h"><h2>Bodyweight</h2>${btn('Add', 'bw', {}, 'link')}</div>
+      ${bws.length ? `<ul class="plain">${bws.slice(0, 8).map(b => `<li class="kv"><span>${esc(fmtDay(b.date))}</span><b>${esc(U.w(b.kg))} ${U.u()}</b><button type="button" class="link small" data-act="bw-del" data-id="${esc(b.id)}">Delete</button></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}</div>
+    <div class="card"><div class="sec-h"><h2>Goals</h2>${btn('Add', 'goal-new', {}, 'link')}</div>${(D.goals || []).length ? D.goals.map(goalRow).join('') : '<p class="muted">None yet.</p>'}</div>
+    <div class="card"><div class="sec-h"><h2>Thresholds</h2>${btn('Reset all', 'reset-thresholds', {}, 'link')}</div>
+      <p class="small muted">Every default has a published source or is marked as a design choice. Changing a value re-checks all flags straight away.</p>
+      <table class="stack thr"><thead><tr><th>Rule</th><th>Value</th><th>Source</th></tr></thead><tbody>${L.THRESHOLDS.map(t => `<tr><td>${esc(t.label)} <span class="muted small">${esc(t.req)}</span></td>
+        <td><span class="nowrap"><input class="num-mid" type="number" step="${t.step}" data-tbind="${t.key}" data-num value="${esc(T[t.key])}" aria-label="${esc(t.label)}"> ${esc(t.unit)}</span>${T[t.key] !== t.def ? `<small class="muted"> default ${t.def}</small>` : ''}</td><td class="small">${srcLink(t.src)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="card"><h2>Your data</h2>
+      ${st.platform === 'pages' ? `<p class="small">Saved in this browser on this device only. Nothing is sent anywhere, and each device keeps its own log. ${st.persisted ? 'This browser has agreed to keep the data until you clear it yourself.' : 'This browser may clear site data when space runs low, so export a backup now and then.'}</p>
+      <p class="small"><b>Install it:</b> on iPhone, open this page in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the menu, then Install app. Installed, it opens without signal.</p>
+      <p class="small"><b>Coming from the claude.ai version?</b> Export JSON there, then Import JSON here.</p>` : ''}
+      <p class="small" ${st.platform === 'pages' ? 'hidden' : ''}>${st.mode === 'db' ? 'Stored in your private area of this page’s database. People you share the page with, editors included, cannot read it. A copy stays on this device so the log still opens without signal; changes made offline sync when you reconnect.' : 'The database is not available here, so data is saved on this device only. Export regularly.'}</p>
+      ${st.error ? `<p class="err">${esc(st.error)}</p>` : ''}${st.waiting ? `<p class="small">${st.waiting} change${st.waiting > 1 ? 's' : ''} waiting to sync. ${btn('Retry now', 'flush', {}, 'link')}</p>` : ''}
+      <div class="row wrap">${btn('Export everything (JSON)', 'export-json', {}, 'primary')}${btn('Import JSON', 'import-json')}${btn('Import runs (GPX, TCX, CSV)', 'runs')}</div>
+      <p class="small muted">CSV tables:</p><div class="row wrap">${Object.keys(L.exportCSVs({ ...D, sessions: [] })).map(f => btn(f, 'export-csv', { file: f }, 'ghost small')).join('')}</div>
+      <p class="small muted">${P().lastExport ? 'Last JSON export ' + esc(fmtDay(P().lastExport.slice(0, 10))) + '.' : 'Not exported yet.'} ${D.sessions.length} sessions, ${D.pain.length} pain entries.</p></div>
+    <div class="card"><h2>Safety</h2><p class="small">This tracker is a training log, not medical advice. Flags are conservative rules of thumb, each linked to its source; they prompt a check, never a verdict. It does not diagnose injuries. If pain is sharp, sudden, comes with a pop, swelling or bruising, or does not settle, see a physiotherapist or doctor.</p></div>
+  </section>`;
+};
+
+/* Sheets (bottom dialogs) and actions */
+const findS = id => D.sessions.find(s => s.id === id);
+const saveS = (old, next) => { const s = L.withHistory(old, next); Store.saveSession(s); return s; };
+const parseVal = d => d.num ? (d.val === '' ? null : +d.val) : d.val === 'true' ? true : d.val === 'false' ? false : d.val;
+
+/* ---------- sheets ---------- */
+SHEETS.skip = s => `<p>Why are you skipping ${esc(sessionTitle(findS(s.id) || {}))}? The reason shows up in the weekly review.</p>
+  <div class="row wrap">${L.SKIP_REASONS.map(r => btn(r[0].toUpperCase() + r.slice(1), 'skip-do', { reason: r }, 'big')).join('')}</div>`;
+SHEETS.move = s => { const ses = findS(s.id); if (!ses) return ''; const ws = L.checkPlacement(D, ses, s.date);
+  return `<p>Moving <b>${esc(sessionTitle(ses))}</b> from ${esc(fmtDay(ses.date))}. Spacing checks re-run for the new day.</p>
+  ${field('New date', `<input type="date" data-sbind="date" value="${esc(s.date)}">`)}
+  ${ws.length ? warnList(ws) : `<p class="ok">No spacing problems on ${esc(fmtDay(s.date))}.</p>`}
+  <div class="row wrap">${btn(ws.some(w => !w.info) ? 'Move anyway' : 'Move', 'move-do', {}, 'primary')}${btn('Find the next good day', 'move-suggest')}</div>`; };
+SHEETS.session = s => { const ses = findS(s.id); if (!ses) return '<p>Session not found.</p>';
+  return `${sessionCard(ses, { date: true })}${L.isDone(ses) && ses.planned ? `<table class="stack"><thead><tr><th>Exercise</th><th>Target</th><th>Actual</th></tr></thead><tbody>${L.planVsActual(ses).map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.target)}</td><td>${esc(r.actual)}</td></tr>`).join('')}</tbody></table>` : ''}
+  <div class="row wrap">${btn('Delete', 'del-session', { id: ses.id }, 'danger')}</div>`; };
+SHEETS.add = s => {
+  const tpls = L.templatesFor(D); const t = s.tpl ? L.templateById(D, s.tpl) : null;
+  if (t) { const cand = L.planFromTemplate(t, s.date); const ws = L.checkPlacement(D, cand, s.date);
+    return `<p><b>${esc(t.name)}</b> on ${esc(fmtDay(s.date))} · ${t.durationMin} min · RPE ${t.rpe}</p><ul class="targets">${t.items.map(i => `<li><span>${esc(i.name)}</span><span>${esc(L.itemTarget(i))}</span></li>`).join('')}</ul>
+      ${t.warmup ? `<p class="small muted">Warm-up: ${esc(t.warmup)}. Cool-down: ${esc(t.cooldown || '–')}</p>` : ''}${warnList(ws)}
+      <div class="row wrap">${btn(ws.some(w => !w.info) ? 'Add anyway' : 'Add to plan', 'add-do', {}, 'primary')}${btn('Back', 'sset', { path: 'tpl', val: '' })}</div>`; }
+  return `<p>Pick a template for ${esc(fmtDay(s.date))}. Only templates your equipment supports are listed.</p><ul class="tpls pick">${tpls.map(x => `<li><button type="button" class="plan-s" data-act="sset" data-path="tpl" data-val="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><small class="muted">${esc(L.typeLabel(x.type))} · ${x.durationMin} min · RPE ${x.rpe}${x.finger ? ' · finger load' : ''}</small></span></button></li>`).join('')}</ul>
+    ${s.date <= L.today() ? `<p class="small">Or ${btn('log a session for this day', 'log-new', { date: s.date }, 'link')}</p>` : ''}`;
+};
+SHEETS.fill = s => s.list.length ? `<p>Suggested for the week of ${esc(fmtShort(s.ws))}, from your block focus, equipment and availability. Each one passes the spacing checks.</p>
+  <ul class="plain">${s.list.map(x => `<li class="kv"><span>${esc(fmtDay(x.date))}</span><b>${esc(x.templateName)}</b><span class="muted">${x.planned.durationMin} min</span></li>`).join('')}</ul>${btn(`Add ${s.list.length} sessions`, 'fill-do', {}, 'primary')}`
+  : `<p>No free day fits another session this week without breaking availability or spacing rules.</p>`;
+SHEETS.block = s => { const b = s.b; const seasons = D.seasons || [];
+  return `${field('Focus', `<div class="row wrap">${L.FOCI.map(f => schip(f.label, 'b.focus', f.id, b.focus)).join('')}</div>`)}
+  <div class="grid2">${field('Starts (Monday)', `<input type="date" data-sbind="b.start" value="${esc(b.start)}">`)}${field('Length', `<div class="row">${[3, 4, 5, 6].map(w => schip(String(w) + ' wk', 'b.weeks', w, b.weeks, true)).join('')}</div>`)}</div>
+  ${field('Season', `<div class="row wrap">${seasons.map(x => schip(esc(x.name), 'b.seasonId', x.id, b.seasonId)).join('')}${schip('New season', 'b.seasonId', 'new', b.seasonId)}</div>`)}
+  ${b.seasonId === 'new' ? field('Season name', `<input data-sbind="b.seasonName" value="${esc(b.seasonName || '')}">`) : ''}
+  ${field('Goals this block serves', (D.goals || []).length ? `<div class="row wrap">${D.goals.map(g => chip(esc(g.title || 'Goal'), 'b-goal', { id: g.id }, (b.goalIds || []).includes(g.id))).join('')}</div>` : '<span class="muted small">No goals yet.</span>')}
+  <p class="small muted">Ends ${esc(fmtShort(L.addDays(b.start, b.weeks * 7 - 1)))}. The benchmark battery is scheduled on its last available day.</p>
+  ${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}<div class="row wrap">${btn('Save block', 'block-save', {}, 'primary')}${b.id ? btn('Delete block', 'block-del', {}, 'danger') : ''}</div>`; };
+SHEETS.goal = s => { const g = s.g; const metrics = [['grade', 'Hardest boulder sent'], ...L.BENCH.map(t => ['bench:' + t.id, t.name]), ['sessions', 'Sessions per week'], ['custom', 'Something else']];
+  const isKg = String(g.metric).startsWith('bench:') && (L.bench(g.metric.slice(6)) || {}).bw;
+  const tIn = (k) => g.metric === 'grade' ? `<select data-sbind="g.${k}">${['', ...L.V_GRADES].map(v => `<option value="${v}" ${String(g[k] ?? '') === String(v) ? 'selected' : ''}>${v === '' ? '–' : esc(L.vToDisplay(v, scale()))}</option>`).join('')}</select>`
+    : `<input type="number" inputmode="decimal" step="any" data-sbind="g.${k}" ${isKg ? 'data-kg' : 'data-num'} value="${esc(isKg ? U.w(g[k]) : g[k] ?? '')}">`;
+  return `${field('Type', `<div class="row">${[['outcome', 'Outcome'], ['performance', 'Performance'], ['process', 'Process']].map(([v, l]) => schip(l, 'g.type', v, g.type)).join('')}</div>`)}
+  ${field('Goal', `<input data-sbind="g.title" value="${esc(g.title || '')}" placeholder="e.g. Send V7 at the gym">`)}
+  ${field('Measured by', `<select data-sbind="g.metric">${metrics.map(([v, l]) => `<option value="${v}" ${g.metric === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}
+  <div class="grid2">${field('Starting point', tIn('baseline'))}${field('Target' + (isKg ? ` (${U.u()} added)` : ''), tIn('target'))}</div>
+  ${g.metric === 'custom' ? `<div class="grid2">${field('Current value', `<input type="number" step="any" data-sbind="g.current" data-num value="${esc(g.current ?? '')}">`)}${field('Unit', `<input data-sbind="g.unit" value="${esc(g.unit || '')}">`)}</div>` : ''}
+  ${field('Deadline', `<input type="date" data-sbind="g.deadline" value="${esc(g.deadline || '')}">`)}
+  ${field('Status', `<div class="row">${['active', 'done', 'dropped'].map(v => schip(v, 'g.status', v, g.status || 'active')).join('')}</div>`)}
+  ${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}<div class="row wrap">${btn('Save goal', 'goal-save', {}, 'primary')}${D.goals.some(x => x.id === g.id) ? btn('Delete', 'goal-del', {}, 'danger') : ''}</div>`; };
+SHEETS.template = s => { const t = s.t; const b = (i, k) => `data-sbind="t.items.${i}.${k}"`;
+  return `${field('Name', `<input data-sbind="t.name" value="${esc(t.name || '')}">`)}
+  ${field('Type', `<div class="row wrap">${L.TYPES.filter(x => !['rest', 'routes'].includes(x.id)).map(x => schip(x.label, 't.type', x.id, t.type)).join('')}</div>`)}
+  <div class="grid2">${field('Minutes', `<input type="number" data-sbind="t.durationMin" data-num value="${esc(t.durationMin)}">`)}${field('Target RPE', `<input type="number" min="0" max="10" data-sbind="t.rpe" data-num value="${esc(t.rpe)}">`)}</div>
+  <label class="check"><input type="checkbox" data-sbind="t.finger" ${t.finger ? 'checked' : ''}> Loads the fingers hard (counts for the 48 h check)</label>
+  ${field('Warm-up', `<input data-sbind="t.warmup" value="${esc(t.warmup || '')}">`)}${field('Cool-down', `<input data-sbind="t.cooldown" value="${esc(t.cooldown || '')}">`)}
+  <h3>Main sets</h3>${t.items.map((it, i) => `<div class="setrow"><div class="row"><input class="grow" ${b(i, 'name')} value="${esc(it.name || '')}"><button type="button" class="icon-btn" data-act="tpl-del-item" data-i="${i}" aria-label="Remove">${ICON.close}</button></div>
+    <div class="grid4">${it.kind === 'hang' ? ['sets', 'reps', 'hangS', 'edgeMm', 'addedKg', 'restSetS'].map(k => field(k, `<input type="number" step="any" ${b(i, k)} data-num value="${esc(it[k] ?? '')}">`)).join('') + field('grip', `<select ${b(i, 'grip')}>${L.GRIPS.map(g => `<option ${it.grip === g ? 'selected' : ''}>${g}</option>`).join('')}</select>`)
+      : it.kind === 'ex' ? ['sets', 'reps', 'loadKg'].map(k => field(k, `<input type="number" step="any" ${b(i, k)} data-num value="${esc(it[k] ?? '')}">`)).join('')
+      : it.kind === 'climb' ? field('problems', `<input type="number" ${b(i, 'count')} data-num value="${esc(it.count ?? '')}">`) + `<label class="check"><input type="checkbox" ${b(i, 'limit')} ${it.limit ? 'checked' : ''}> near limit</label>`
+      : it.kind === 'run' ? field('minutes', `<input type="number" ${b(i, 'min')} data-num value="${esc(it.min ?? '')}">`) : ''}</div></div>`).join('')}
+  <div class="row wrap">${['hang', 'ex', 'climb', 'run'].map(k => btn('+ ' + { hang: 'Hang', ex: 'Exercise', climb: 'Climbing', run: 'Run' }[k], 'tpl-add-item', { kind: k })).join('')}</div>
+  ${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}<div class="row wrap">${btn('Save template', 'tpl-save', {}, 'primary')}${(D.templates || []).some(x => x.id === t.id) ? btn('Delete', 'tpl-del', {}, 'danger') : ''}</div>`; };
+SHEETS.pain = s => { const p = s.p; const recent = [...L.painBySite(D).values()].map(l => l[l.length - 1]).filter(x => +x.severity > 0).slice(-4);
+  const daySessions = D.sessions.filter(x => x.date === p.date && L.isDone(x));
+  return `${recent.length ? field('Same site as before', `<div class="row wrap">${recent.map(r => chip(esc(L.siteLabel(r)), 'pain-repeat', { key: L.siteKey(r) }, L.siteKey(r) === L.siteKey(p))).join('')}</div>`) : ''}
+  ${field('Where', `<div class="row wrap">${L.PAIN_SITES.map(x => schip(x, 'p.site', x, p.site)).join('')}</div>`)}
+  ${field('Side', `<div class="row">${schip('Left', 'p.side', 'L', p.side)}${schip('Right', 'p.side', 'R', p.side)}${schip('Both / n/a', 'p.side', '', p.side)}</div>`)}
+  ${p.site === 'finger' ? field('Finger', `<div class="row wrap">${L.FINGERS.map(x => schip(x, 'p.finger', x, p.finger)).join('')}</div>`) + field('Area', `<div class="row wrap">${L.FINGER_AREAS.map(x => schip(x, 'p.area', x, p.area)).join('')}</div>`) : ''}
+  ${p.site === 'other' ? field('Describe', `<input data-sbind="p.other" value="${esc(p.other || '')}">`) : ''}
+  ${field('Severity right now (0 = none, 10 = worst)', `<div class="rpe">${[...Array(11)].map((_, i) => `<button type="button" class="${p.severity === i ? 'on' : ''}" data-act="sset" data-path="p.severity" data-val="${i}" data-num="1">${i}</button>`).join('')}</div>`)}
+  <div class="grid2">${field('Date', `<input type="date" data-sbind="p.date" value="${esc(p.date)}">`)}${field('Started on', `<input type="date" data-sbind="p.onset" value="${esc(p.onset || p.date)}">`)}</div>
+  ${field('During what', `<div class="row wrap">${['bouldering', 'board', 'hangboard', 'strength', 'outside training'].map(x => schip(x, 'p.activity', x, p.activity)).join('')}</div>`)}
+  ${daySessions.length ? field('Session', `<select data-sbind="p.sessionId"><option value="">Not linked</option>${daySessions.map(x => `<option value="${esc(x.id)}" ${p.sessionId === x.id ? 'selected' : ''}>${esc(sessionTitle(x))}</option>`).join('')}</select>`) : p.sessionId ? '<p class="small muted">Linked to the session you are logging.</p>' : ''}
+  ${field('Notes', `<input data-sbind="p.notes" value="${esc(p.notes || '')}">`)}
+  <p class="small muted">Private to you. The tracker charts pain and flags trends; it never diagnoses.</p>
+  ${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}${btn('Save', 'pain-save', {}, 'primary big')}`; };
+SHEETS.bw = s => `<div class="grid2">${field('Date', `<input type="date" data-sbind="date" value="${esc(s.date)}">`)}${field(`Weight (${U.u()})`, `<input type="number" inputmode="decimal" step="any" data-sbind="kg" data-kg value="${esc(U.w(s.kg))}">`)}</div>${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}${btn('Save', 'bw-save', {}, 'primary')}`;
+SHEETS.runs = s => {
+  if (!s.runs) return `<p>Choose GPX or TCX files exported from your watch (Garmin Connect, Strava, Coros and others), or a CSV with date, duration and distance columns. Strava’s bulk-export activities.csv works too.</p>
+    <input type="file" data-file="runs" accept=".gpx,.tcx,.csv,application/gpx+xml,text/csv" multiple>${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}`;
+  const n = s.runs.filter(r => r.include).length; const missing = s.runs.filter(r => r.include && r.rpe == null).length;
+  return `<p>${s.runs.length} run${s.runs.length > 1 ? 's' : ''} found. Add an RPE to each so it counts toward your load.</p>
+    <div class="row wrap"><span class="small muted">Set all to</span>${[3, 4, 5, 6, 7].map(v => chip(String(v), 'runs-all', { val: v })).join('')}</div>
+    <ul class="runs">${s.runs.map((r, i) => `<li class="${r.include ? '' : 'off'}"><label class="check"><input type="checkbox" data-sbind="runs.${i}.include" ${r.include ? 'checked' : ''}><span><b>${esc(fmtDay(r.date))}${r.time ? ' ' + esc(r.time) : ''}</b> · ${r.durationMin} min${r.distanceKm != null ? ' · ' + r.distanceKm + ' km' : ''}${r.avgHr ? ' · ' + r.avgHr + ' bpm' : ''}${r.dup ? ' · <span class="pill p-skipped">already logged</span>' : ''}</span></label>
+      <div class="rpe sm">${[...Array(11)].map((_, k) => `<button type="button" class="${r.rpe === k ? 'on' : ''}" data-act="sset" data-path="runs.${i}.rpe" data-val="${k}" data-num="1">${k}</button>`).join('')}</div></li>`).join('')}</ul>
+    ${s.errs && s.errs.length ? `<p class="err">${s.errs.map(esc).join('<br>')}</p>` : ''}
+    ${missing ? `<p class="small muted">${missing} run${missing > 1 ? 's need' : ' needs'} an RPE.</p>` : ''}${btn(`Import ${n} run${n === 1 ? '' : 's'}`, 'runs-do', {}, 'primary')}`;
+};
+SHEETS.importJson = s => !s.data ? `<p>Choose a JSON file exported from this tracker.</p><input type="file" data-file="json" accept=".json,application/json">${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}`
+  : s.busy ? `<p>Importing… ${s.done || 0} of ${s.total || '?'} items written.</p>`
+  : `<p>The file holds ${s.data.sessions.length} sessions, ${s.data.pain.length} pain entries, ${s.data.blocks.length} blocks and ${s.data.goals.length} goals, exported ${esc((s.exportedAt || '').slice(0, 10))}.</p>
+    <p class="err">Importing replaces everything currently in the tracker. Export first if you want to keep it.</p>${btn('Replace all data', 'import-do', {}, 'danger')}`;
+SHEETS.confirm = s => `<p>${esc(s.msg)}</p><div class="row">${btn('Cancel', 'close-sheet')}${btn(s.label || 'Confirm', s.act, { id: s.id || '' }, 'danger')}</div>`;
+SHEETS.history = s => { const ses = findS(s.id) || ui.draft; const h = (ses && ses.history) || [];
+  return h.length ? `<p class="small muted">Earlier versions of this session, newest first. Restoring keeps the current one in history.</p><ul class="plain">${h.slice().reverse().map((v, ri) => { const i = h.length - 1 - ri; return `<li class="kv"><span>${esc((v.at || '').replace('T', ' ').slice(0, 16))}</span><span class="small">${sessionSummary(v.snap)}</span>${btn('Restore', 'restore', { id: s.id, i })}</li>`; }).join('')}</ul>` : '<p>No earlier versions.</p>'; };
+SHEETS.copy = s => `<p>Downloads are not available here. Copy the text below and save it as <b>${esc(s.filename)}</b>.</p><textarea readonly rows="8" class="mono">${esc(s.text)}</textarea>${btn('Copy', 'copy-text', {}, 'primary')}`;
+
+/* ---------- actions ---------- */
+Object.assign(ACT, {
+  noop() {},
+  tab: d => { if (d.tab === 'log' && !ui.draft) ui.draft = null; location.hash = d.tab; },
+  settings: () => { location.hash = 'settings'; },
+  why: d => { ui.open[d.id] = !ui.open[d.id]; render(); },
+  day: d => { ui.day = d.date === L.today() ? null : d.date; render(); },
+  uset: d => { setPath(ui, d.path, parseVal(d)); render(); },
+  utoggle: d => { setPath(ui, d.path, !getPath(ui, d.path)); render(); },
+  sset: d => { setPath(ui.sheet, d.path, parseVal(d)); renderSheet(); },
+  dset: d => { setPath(ui.draft, d.path, parseVal(d)); if (d.path === 'type' && ui.draft.type === 'benchmark') ui.draft._bw = ui.draft._bw ?? L.bwOn(D, ui.draft.date); render(); },
+  dtoggle: d => { setPath(ui.draft, d.path, !getPath(ui.draft, d.path)); render(); },
+  pset: d => { const p = clone(P()); setPath(p, d.path, parseVal(d)); Store.saveProfile(p); render(); },
+  ptoggle: d => { const p = clone(P()); setPath(p, d.path, !getPath(p, d.path)); Store.saveProfile(p); render(); },
+  dur: d => { ui.draft.durationMin = Math.max(0, (+ui.draft.durationMin || 0) + +d.delta); render(); },
+  'cfg-att': d => { const c = ui.draft._cfg; c.attempts = Math.max(1, c.attempts + +d.delta); render(); },
+  'cfg-tag': d => { const a = ui.draft._cfg[d.field]; const i = a.indexOf(d.val); if (i >= 0) a.splice(i, 1); else a.push(d.val); render(); },
+  'climb-add': d => { const c = ui.draft._cfg; const isBoard = ui.draft.type === 'board';
+    ui.draft.climbs.push({ id: L.uid('c_'), grade: d.grade, scale: scale(), style: c.style === 'attempt' ? 'attempt' : c.style, sent: c.style !== 'attempt', attempts: c.style === 'flash' || c.style === 'onsight' ? 1 : c.attempts,
+      angle: isBoard ? `${c.boardAngle}°` : c.angle, holds: c.holds.slice(), moves: c.moves.slice(), ...(isBoard ? { board: c.board, boardAngle: c.boardAngle } : {}) });
+    toast(`${d.grade} added`); render(); },
+  'climb-att': d => { const x = ui.draft.climbs[+d.i]; x.attempts = Math.max(1, (+x.attempts || 1) + +d.delta); if (x.attempts > 1 && x.style === 'flash') x.style = 'redpoint'; render(); },
+  'climb-sent': d => { const x = ui.draft.climbs[+d.i]; x.sent = !x.sent; x.style = x.sent ? (x.attempts > 1 ? 'redpoint' : 'flash') : 'attempt'; render(); },
+  'climb-del': d => { ui.draft.climbs.splice(+d.i, 1); render(); },
+  'set-add': d => { const eq = P().equipment || {}; const edge = +(String(eq.edges || '20').split(/[,\s]+/)[0]) || 20;
+    ui.draft.sets.push(d.kind === 'hang' ? { kind: 'hang', name: 'Hang', sets: 5, reps: 1, hangS: 10, edgeMm: edge, grip: 'half crimp', addedKg: 0, restRepS: 0, restSetS: 180 } : { kind: 'ex', name: 'Exercise', sets: 3, reps: 8, loadKg: 0 }); render(); },
+  'set-copy': () => { const s = ui.draft.sets; s.push(clone(s[s.length - 1])); render(); },
+  'set-del': d => { ui.draft.sets.splice(+d.i, 1); render(); },
+  'log-new': d => { closeSheet(); const x = newDraft(); if (d.date) { x.date = d.date; x._bw = L.bwOn(D, d.date); } startLog(x); },
+  'log-repeat': d => startLog(draftRepeat(findS(d.id))),
+  'log-plan': d => { closeSheet(); startLog(draftFromPlan(findS(d.id))); },
+  edit: d => startLog(draftEdit(findS(d.id))),
+  'draft-cancel': () => { ui.draft = null; ui.draftConflict = false; history.length > 1 ? history.back() : (location.hash = 'today'); },
+  'draft-save': () => {
+    const d = ui.draft; const err = d.type !== 'rest' && (!d.durationMin || d.durationMin <= 0) ? 'Add a duration.' : d.type !== 'rest' && d.rpe == null ? 'Pick an RPE (0–10).' : !d.date ? 'Add a date.' : d.date > L.today() ? 'You can only log today or earlier. Plan future sessions in Plan.' : '';
+    if (err) { toast(err); return; }
+    const old = findS(d.id); let s = draftToSession(d);
+    if (s.type === 'rest') { s.durationMin = 0; s.rpe = 0; }
+    s.status = s.planned ? L.statusFromPlan(s) : 'done'; s.skipReason = null;
+    const blk = L.blockFor(D, s.date); s.blockId = blk ? blk.id : null;
+    if (old && d._baseRev != null && old.rev !== d._baseRev) s.conflict = { at: L.nowISO(), theirs: Object.fromEntries(Object.entries(old).filter(([k]) => k !== 'history' && k !== 'conflict')) };
+    if (s.type === 'benchmark' && d._bw != null && d._bw !== d._bw0) { D.bodyweight = (D.bodyweight || []).filter(b => b.date !== s.date); D.bodyweight.push({ id: L.uid('bw_'), date: s.date, kg: d._bw }); Store.saveList('bodyweight'); }
+    const warns = L.checkPlacement(D, s, s.date).filter(w => !w.info);
+    s = saveS(old, s); ui.draft = null; ui.day = s.date === L.today() ? null : s.date; ui.draftConflict = false;
+    toast(`Saved · load ${L.sessionLoad(s)}${s.status === 'modified' ? ' · marked modified' : ''}${warns.length ? ' · ' + warns[0].msg : ''}${blk ? '' : ' · outside any block'}`);
+    location.hash = 'today';
+  },
+  skip: d => openSheet({ kind: 'skip', title: 'Skip session', id: d.id }),
+  'skip-do': d => { const old = findS(ui.sheet.id); if (old) saveS(old, { ...old, status: 'skipped', skipReason: d.reason }); else if (ui.draft) { saveS(null, { ...draftToSession(ui.draft), status: 'skipped', skipReason: d.reason }); }
+    if (ui.draft && ui.draft.id === ui.sheet.id) { ui.draft = null; location.hash = 'today'; } closeSheet(); toast('Skipped: ' + d.reason); render(); },
+  unskip: d => { const old = findS(d.id); saveS(old, { ...old, status: 'planned', skipReason: null }); render(); },
+  move: d => { const s = findS(d.id); openSheet({ kind: 'move', title: 'Move session', id: d.id, date: s.date < L.today() ? L.today() : s.date }); },
+  'move-suggest': () => { const s = findS(ui.sheet.id); const avail = P().availability || {}; const dur = s.planned ? s.planned.durationMin : s.durationMin || 60;
+    let start = L.today() > s.date ? L.today() : L.addDays(s.date, 1);
+    for (let i = 0; i < 14; i++) { const d = L.addDays(start, i); if (D.sessions.some(x => x.id !== s.id && x.date === d && x.status !== 'skipped')) continue;
+      if ((+avail[L.dow(d)] || 0) < dur * 0.75) continue; if (L.checkPlacement(D, s, d).some(w => !w.info)) continue; ui.sheet.date = d; renderSheet(); return; }
+    toast('No good day in the next two weeks'); },
+  'move-do': () => { const old = findS(ui.sheet.id); const date = ui.sheet.date; const blk = L.blockFor(D, date);
+    saveS(old, { ...old, date, status: old.status === 'skipped' ? 'planned' : old.status, skipReason: null, blockId: blk ? blk.id : old.blockId }); closeSheet(); toast('Moved to ' + fmtDay(date)); render(); },
+  session: d => openSheet({ kind: 'session', title: fmtDay(findS(d.id).date), id: d.id }),
+  add: d => openSheet({ kind: 'add', title: 'Add to ' + fmtDay(d.date), date: d.date, tpl: '' }),
+  'add-do': () => { const t = L.templateById(D, ui.sheet.tpl); const blk = L.blockFor(D, ui.sheet.date); const s = L.planFromTemplate(t, ui.sheet.date, { blockId: blk ? blk.id : null });
+    Store.saveSession(s); closeSheet(); toast(`${t.name} added`); render(); },
+  'del-session': d => openSheet({ kind: 'confirm', title: 'Delete session', msg: 'Delete this session? Its load and climbs leave every chart. Export first if unsure.', act: 'del-do', id: d.id, label: 'Delete' }),
+  'del-do': d => { Store.deleteSession(d.id); if (ui.draft && ui.draft.id === d.id) { ui.draft = null; location.hash = 'today'; } closeSheet(); toast('Deleted'); render(); },
+  'week-nav': d => { ui.weekWs = L.addDays(ui.weekWs || L.weekStart(L.today()), +d.delta); render(); },
+  'rev-week': d => { const cur = L.weekStart(L.today()); const ws = L.addDays(ui.rev.ws || L.addDays(cur, -7), +d.delta); ui.rev.ws = ws > cur ? cur : ws; render(); },
+  fill: d => { const blk = L.blockFor(D, d.ws) || L.blockFor(D, L.addDays(d.ws, 6)); if (!blk) return toast('Create a block first');
+    openSheet({ kind: 'fill', title: 'Plan this week', ws: d.ws, list: L.generateWeek(D, d.ws, blk) }); },
+  'fill-do': () => { for (const s of ui.sheet.list) Store.saveSession(s); toast(`${ui.sheet.list.length} sessions planned`); closeSheet(); render(); },
+  'block-new': () => { const last = (D.blocks || []).slice().sort((a, b) => b.end.localeCompare(a.end))[0]; const start = last && last.end >= L.today() ? L.addDays(last.end, 1) : L.weekStart(L.today());
+    openSheet({ kind: 'block', title: 'New block', b: { focus: 'strength', start, weeks: 4, seasonId: last ? last.seasonId : 'new', seasonName: '', goalIds: (D.goals || []).filter(g => (g.status || 'active') === 'active').map(g => g.id) } }); },
+  'block-edit': d => { const b = D.blocks.find(x => x.id === d.id); openSheet({ kind: 'block', title: 'Edit block', b: { ...clone(b), weeks: L.blockWeeks(b) } }); },
+  'b-goal': d => { const g = ui.sheet.b.goalIds = ui.sheet.b.goalIds || []; const i = g.indexOf(d.id); if (i >= 0) g.splice(i, 1); else g.push(d.id); renderSheet(); },
+  'block-save': () => { const s = ui.sheet; const b = s.b;
+    if (!b.start) { s.err = 'Pick a start date.'; return renderSheet(); }
+    b.start = L.weekStart(b.start); const end = L.addDays(b.start, b.weeks * 7 - 1);
+    const clash = (D.blocks || []).find(x => x.id !== b.id && !(end < x.start || b.start > x.end)); if (clash) { s.err = `Overlaps the ${L.focusLabel(clash.focus)} block (${fmtShort(clash.start)} to ${fmtShort(clash.end)}).`; return renderSheet(); }
+    let seasonId = b.seasonId; if (!seasonId || seasonId === 'new') { seasonId = L.uid('se_'); D.seasons.push({ id: seasonId, name: (b.seasonName || '').trim() || `Season from ${fmtShort(b.start)}`, goalIds: b.goalIds || [] }); Store.saveList('seasons'); }
+    const block = { id: b.id || L.uid('b_'), seasonId, focus: b.focus, start: b.start, end, goalIds: b.goalIds || [] };
+    D.blocks = (D.blocks || []).filter(x => x.id !== block.id); D.blocks.push(block); Store.saveList('blocks');
+    const bat = L.batteryFor(D, block); const want = L.scheduleBattery(D, block);
+    if (!bat) Store.saveSession(want); else if (bat.status === 'planned' && bat.date !== want.date) saveS(bat, { ...bat, date: want.date });
+    closeSheet(); toast(`Block saved · retest on ${fmtShort(want.date)}`); render(); },
+  'block-del': () => openSheet({ kind: 'confirm', title: 'Delete block', msg: 'Delete this block? Its sessions stay in your log; planned sessions in it stay too.', act: 'block-del-do', id: ui.sheet.b.id, label: 'Delete block' }),
+  'block-del-do': d => { D.blocks = D.blocks.filter(x => x.id !== d.id); Store.saveList('blocks'); closeSheet(); render(); },
+  'goal-new': () => openSheet({ kind: 'goal', title: 'Goal', g: { id: L.uid('g_'), type: 'outcome', title: '', metric: 'grade', target: '', baseline: '', deadline: L.addDays(L.today(), 84), status: 'active', createdAt: L.nowISO() } }),
+  'goal-edit': d => openSheet({ kind: 'goal', title: 'Goal', g: clone(D.goals.find(g => g.id === d.id)) }),
+  'goal-save': () => { const g = ui.sheet.g; if (!(g.title || '').trim()) { ui.sheet.err = 'Name the goal.'; return renderSheet(); } if (g.target === '' || g.target == null) { ui.sheet.err = 'Set a measurable target.'; return renderSheet(); }
+    if (g.metric === 'grade') { g.target = +g.target; if (g.baseline !== '' && g.baseline != null) g.baseline = +g.baseline; }
+    D.goals = D.goals.filter(x => x.id !== g.id); D.goals.push(g); Store.saveList('goals'); closeSheet(); toast('Goal saved'); render(); },
+  'goal-del': () => { D.goals = D.goals.filter(x => x.id !== ui.sheet.g.id); Store.saveList('goals'); closeSheet(); render(); },
+  'tpl-new': () => openSheet({ kind: 'template', title: 'New template', t: { id: L.uid('ut_'), name: '', type: 'hangboard', durationMin: 45, rpe: 7, finger: true, requires: [], focus: [], warmup: '', cooldown: '', items: [] } }),
+  'tpl-dup': d => { const t = clone(L.templateById(D, d.id)); openSheet({ kind: 'template', title: 'Copy of ' + t.name, t: { ...t, id: L.uid('ut_'), name: t.name + ' (mine)' } }); },
+  'tpl-edit': d => openSheet({ kind: 'template', title: 'Edit template', t: clone(D.templates.find(x => x.id === d.id)) }),
+  'tpl-add-item': d => { const it = { hang: { kind: 'hang', name: 'Hang', sets: 5, reps: 1, hangS: 10, edgeMm: 20, grip: 'half crimp', addedKg: 0, restRepS: 0, restSetS: 180 }, ex: { kind: 'ex', name: 'Exercise', sets: 3, reps: 8, loadKg: 0 },
+    climb: { kind: 'climb', name: 'Problems', count: 6, limit: true }, run: { kind: 'run', name: 'Run', min: 30 } }[d.kind]; ui.sheet.t.items.push(it); renderSheet(); },
+  'tpl-del-item': d => { ui.sheet.t.items.splice(+d.i, 1); renderSheet(); },
+  'tpl-save': () => { const t = ui.sheet.t; if (!(t.name || '').trim()) { ui.sheet.err = 'Name the template.'; return renderSheet(); }
+    t.requires = [...new Set([...(t.items.some(i => i.kind === 'hang') ? ['hangboard'] : []), ...(t.type === 'board' ? ['board'] : [])])];
+    D.templates = D.templates.filter(x => x.id !== t.id); D.templates.push(t); Store.saveList('templates'); closeSheet(); toast('Template saved'); render(); },
+  'tpl-del': () => { D.templates = D.templates.filter(x => x.id !== ui.sheet.t.id); Store.saveList('templates'); closeSheet(); render(); },
+  pain: d => { const sid = d.session || ''; const ses = sid ? (findS(sid) || ui.draft) : null; const date = ses ? ses.date : L.today();
+    const last = [...L.painBySite(D).values()].map(l => l[l.length - 1]).filter(x => +x.severity > 0).pop();
+    openSheet({ kind: 'pain', title: 'Log pain', p: { id: L.uid('p_'), date, site: last ? last.site : 'finger', side: last ? last.side : 'L', finger: last ? last.finger : 'index', area: last ? last.area : '', other: last ? last.other : '', severity: null, onset: last ? (last.onset || last.date) : date, activity: ses ? ({ bouldering: 'bouldering', board: 'board', hangboard: 'hangboard', strength: 'strength' }[ses.type] || '') : '', sessionId: sid, notes: '' } }); },
+  'pain-repeat': d => { const list = L.painBySite(D).get(d.key); if (!list) return; const l = list[list.length - 1]; Object.assign(ui.sheet.p, { site: l.site, side: l.side, finger: l.finger, area: l.area, other: l.other, onset: l.onset || l.date }); renderSheet(); },
+  'pain-save': () => { const p = ui.sheet.p; if (p.severity == null) { ui.sheet.err = 'Pick a severity, 0 to 10.'; return renderSheet(); }
+    if (p.site !== 'finger') { p.finger = ''; p.area = ''; }
+    Store.savePain({ ...p, createdAt: L.nowISO() }); closeSheet();
+    const f = L.painFlags(D, L.today()).find(x => x.id.includes(L.siteKey(p))); toast(f ? 'Saved · flag: ' + f.title : 'Pain saved'); render(); },
+  bw: () => openSheet({ kind: 'bw', title: 'Bodyweight', date: L.today(), kg: L.bwOn(D, L.today()) }),
+  'bw-save': () => { const s = ui.sheet; if (!s.kg) { s.err = 'Enter a weight.'; return renderSheet(); } D.bodyweight = (D.bodyweight || []).filter(b => b.date !== s.date); D.bodyweight.push({ id: L.uid('bw_'), date: s.date, kg: s.kg }); Store.saveList('bodyweight'); closeSheet(); toast('Saved'); render(); },
+  'bw-del': d => { D.bodyweight = D.bodyweight.filter(b => b.id !== d.id); Store.saveList('bodyweight'); render(); },
+  runs: () => openSheet({ kind: 'runs', title: 'Import runs' }),
+  'runs-all': d => { for (const r of ui.sheet.runs) if (r.include) r.rpe = +d.val; renderSheet(); },
+  'runs-do': () => { const rs = ui.sheet.runs.filter(r => r.include); if (rs.some(r => r.rpe == null)) { toast('Add an RPE to every run you import'); return; }
+    for (const r of rs) { const blk = L.blockFor(D, r.date); Store.saveSession(L.withHistory(null, { id: L.uid('s_'), date: r.date, time: r.time, type: 'running', status: 'done', durationMin: r.durationMin, rpe: r.rpe, venue: { io: 'outdoor', name: '' }, run: { distanceKm: r.distanceKm, avgHr: r.avgHr, source: r.source }, climbs: [], sets: [], bench: [], notes: '', blockId: blk ? blk.id : null })); }
+    closeSheet(); toast(`${rs.length} run${rs.length > 1 ? 's' : ''} imported`); render(); },
+  'import-json': () => openSheet({ kind: 'importJson', title: 'Import JSON' }),
+  'import-do': async () => { const s = ui.sheet; s.busy = true; renderSheet(); await Store.replaceAll(s.data, (a, b) => { s.done = a; s.total = b; renderSheet(); }); closeSheet(); toast('Import complete'); render(); },
+  'export-json': async () => { const ok = await saveFile(`climbing-tracker-${L.today()}.json`, JSON.stringify(L.exportData(D), null, 1)); if (ok) { const p = clone(P()); p.lastExport = L.nowISO(); Store.saveProfile(p); render(); } },
+  'export-csv': d => saveFile(d.file.replace('.csv', `-${L.today()}.csv`), L.exportCSVs(D)[d.file]),
+  'copy-text': async () => { try { await navigator.clipboard.writeText(ui.sheet.text); toast('Copied'); } catch (e) { const t = document.querySelector('#sheet textarea'); t.select(); toast('Select all and copy'); } },
+  'reset-thresholds': () => { const p = clone(P()); p.thresholds = {}; Store.saveProfile(p); toast('Thresholds reset to sourced defaults'); render(); },
+  flush: () => { Store.flush(); toast('Retrying'); },
+  'conflict-keep': d => { const s = findS(d.id); const { conflict, ...rest } = s; saveS(s, rest); render(); },
+  'conflict-theirs': d => { const s = findS(d.id); saveS(s, { ...s.conflict.theirs, history: undefined, conflict: undefined }); render(); },
+  history: d => openSheet({ kind: 'history', title: 'History', id: d.id }),
+  restore: d => { const s = findS(d.id); const v = s.history[+d.i].snap; saveS(s, { ...v }); closeSheet(); ui.draft = null; toast('Restored'); location.hash = 'today'; },
+  'close-sheet': () => closeSheet(),
+  'finish-setup': () => {
+    const s = ui.setup; const T0 = L.today(); const ws = L.weekStart(T0);
+    const toKg = v => v == null || v === '' ? null : Math.round((s.units === 'lb' ? +v / 2.20462 : +v) * 100) / 100;
+    if (!s.bw) { s.err = 'Add your bodyweight; benchmark % bodyweight needs it.'; return render(); }
+    if (!Object.values(s.av).some(m => +m > 0)) { s.err = 'Mark at least one day as available.'; return render(); }
+    if (s.goal.target === '' || s.goal.target == null) { s.err = 'Set a target for your first goal.'; return render(); }
+    const profile = { setupDone: true, createdAt: L.nowISO(), disciplines: ['bouldering', 'board'], boulderScale: s.boulderScale, units: s.units, limitV: s.limitV === '' ? '' : +s.limitV,
+      equipment: { ...s.eq, boardAngle: +s.eq.boardAngle || 40 }, availability: Object.fromEntries(Object.entries(s.av).map(([k, v]) => [k, +v])), thresholds: {} };
+    const goal = { id: L.uid('g_'), type: s.goal.type, status: 'active', createdAt: L.nowISO(), deadline: s.goal.deadline,
+      ...(s.goal.type === 'outcome' ? { title: `Send ${L.vToDisplay(+s.goal.target, s.boulderScale)}`, metric: 'grade', target: +s.goal.target, baseline: s.limitV === '' ? '' : +s.limitV }
+        : s.goal.type === 'performance' ? { title: `Max hang +${s.goal.target} ${s.units}`, metric: 'bench:maxhang', target: toKg(s.goal.target), baseline: '' }
+        : { title: `${s.goal.target} sessions a week`, metric: 'sessions', target: +s.goal.target, baseline: '' }) };
+    const season = { id: L.uid('se_'), name: `Season from ${fmtShort(ws)}`, goalIds: [goal.id] };
+    const block = { id: L.uid('b_'), seasonId: season.id, focus: s.focus, start: ws, end: L.addDays(ws, s.weeks * 7 - 1), goalIds: [goal.id] };
+    D.bodyweight = [{ id: L.uid('bw_'), date: T0, kg: toKg(s.bw) }]; D.goals = [goal]; D.seasons = [season]; D.blocks = [block];
+    Store.saveProfile(profile); ['bodyweight', 'goals', 'seasons', 'blocks'].forEach(k => Store.saveList(k));
+    Store.saveSession(L.scheduleBattery(D, block));
+    if (s.fill) for (const x of L.generateWeek(D, ws, block, T0)) Store.saveSession(x);
+    ui.setup = null; location.hash = 'today'; render(); toast('Ready. Your first block is planned.');
+  }
+});
+
+async function saveFile(filename, text) {
+  if (window.__PLATFORM === 'pages') {
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: filename.endsWith('.json') ? 'application/json' : 'text/csv' }));
+      a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast('Downloaded ' + filename); return true; }
+    catch (e) { openSheet({ kind: 'copy', title: 'Copy export', filename, text }); return false; }
+  }
+  try { const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (!dl) throw { code: 'unavailable' };
+    await dl.save({ filename, data: text }); toast('Saved ' + filename); return true; }
+  catch (e) { if (e && e.code === 'declined') return false; if (e && e.code === 'rate_limited') { toast('A save prompt is already open'); return false; }
+    openSheet({ kind: 'copy', title: 'Copy export', filename, text }); return false; }
+}
+async function onFile(e) {
+  const el = e.target; if (!el.dataset || !el.dataset.file || !ui.sheet) return;
+  const files = [...el.files]; if (!files.length) return;
+  if (el.dataset.file === 'json') {
+    try { const obj = JSON.parse(await files[0].text()); ui.sheet.data = L.importData(obj); ui.sheet.exportedAt = obj.exportedAt; ui.sheet.err = ''; } catch (err) { ui.sheet.err = 'Could not read that file: ' + err.message; }
+    return renderSheet();
+  }
+  const runs = [], errs = [];
+  for (const f of files) {
+    try { const txt = await f.text(); const ext = f.name.split('.').pop().toLowerCase();
+      if (ext === 'gpx' || /<gpx/i.test(txt.slice(0, 500))) runs.push(L.parseGPX(txt)); else if (ext === 'tcx' || /TrainingCenterDatabase/.test(txt.slice(0, 800))) runs.push(L.parseTCX(txt)); else runs.push(...L.parseRunCSV(txt)); }
+    catch (err) { errs.push(`${f.name}: ${err.message}`); }
+  }
+  if (!runs.length) { ui.sheet.err = errs.join(' ') || 'No runs found.'; return renderSheet(); }
+  runs.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  ui.sheet.runs = runs.map(r => { const dup = !!L.findDuplicateRun(D, r); return { ...r, rpe: r.rpe ?? null, dup, include: !dup }; }); ui.sheet.errs = errs; renderSheet();
+}
+
+/* Boot: routing, global listeners, storage hookup */
+const TAB_IDS = ['today', 'log', 'plan', 'progress', 'review', 'settings'];
+function route() {
+  const h = (location.hash || '#today').slice(1);
+  ui.tab = TAB_IDS.includes(h) ? h : 'today';
+  if (ui.tab !== 'log' && ui.draft && ui.draft._isNew && !ui.draftChanged && !(ui.draft.climbs || []).length) ui.draft = null;
+  ui.sheet = null; ui.lastTab = null; render(); window.scrollTo(0, 0);
+}
+let rq = null; const schedule = () => { if (rq) return; rq = requestAnimationFrame(() => { rq = null; render(); }); };
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled || el.classList.contains('disabled')) return;
+  const fn = ACT[el.dataset.act]; if (!fn) return; e.preventDefault();
+  try { const r = fn({ ...el.dataset }, el, e); if (r && r.catch) r.catch(err => { console.error(err); toast('Something went wrong: ' + err.message); }); }
+  catch (err) { console.error(err); toast('Something went wrong: ' + err.message); }
+});
+document.addEventListener('input', onField);
+document.addEventListener('change', e => { onField(e); onFile(e); });
+document.addEventListener('focusout', () => setTimeout(() => { if (ui.dirty && !isTyping()) render(); }, 0));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.sheet) closeSheet(); });
+document.addEventListener('submit', e => e.preventDefault());
+window.addEventListener('hashchange', route);
+let prevSt = {};
+Store.init(() => schedule(), st => {
+  ui.status = st; const big = st.mode !== prevSt.mode || st.profileLoaded !== prevSt.profileLoaded || st.stale !== prevSt.stale || !!st.error !== !!prevSt.error; prevSt = st;
+  if (big) schedule(); else { const s = $('#sync'); if (s) s.innerHTML = syncHTML(); }
+}, id => { if (ui.draft && ui.draft.id === id) { ui.draftConflict = true; schedule(); } });
+route();
+if (window.__PLATFORM === 'pages' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__ct = { Store, ACT, ui, L };
+
+}
+</script>
+</body>
+</html>
