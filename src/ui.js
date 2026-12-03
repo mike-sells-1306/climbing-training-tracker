@@ -36,7 +36,9 @@ function flagCard(f, i) {
     <div class="flag-h"><span class="led ${f.level === 'info' ? 'led-foot' : 'led-finish'}"></span><div><strong>${esc(f.title)}</strong><p>${esc(f.msg)}</p></div></div>
     <button type="button" class="why-btn" data-act="why" data-id="${esc(f.id)}" aria-expanded="${!!open}">${open ? 'Hide why' : 'Why?'}</button>
     ${open ? `<div class="why"><p>${esc(f.why)}</p>${(f.data || []).length ? `<dl>${f.data.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
-      <p class="small">Rule ${esc(f.req)} · Source: ${srcLink(f.src)}</p></div>` : ''}
+      <p class="small">Rule ${esc(f.req)} · Source: ${srcLink(f.src)}</p>
+      ${(() => { const dec = (D.decisions || []).find(x => x.flagId === f.id); return dec ? `<p class="small ok">You changed your plan because of this (${esc(fmtShort(dec.date))}). <button type="button" class="link small" data-act="decide" data-id="${esc(f.id)}">Undo</button></p>`
+        : `<button type="button" class="btn ghost small" data-act="decide" data-id="${esc(f.id)}" data-title="${esc(f.title)}" data-req="${esc(f.req)}">I changed my plan because of this</button>`; })()}</div>` : ''}
   </article>`;
 }
 function warnList(ws) {
@@ -177,7 +179,7 @@ const lastDone = type => L.sorted(D).filter(s => L.isDone(s) && (!type || s.type
 const lastVenue = () => { const s = L.sorted(D).filter(s => L.isDone(s) && s.venue && s.venue.name).pop(); return s ? clone(s.venue) : { io: 'indoor', name: '' }; };
 const cfgDefaults = () => ({ style: 'flash', attempts: 1, angle: '', holds: [], moves: [], board: (P().equipment || {}).board && P().equipment.board !== 'none' ? P().equipment.board : '', boardAngle: (P().equipment || {}).boardAngle || 40, tags: false });
 function benchDraft(s) { const m = {}; for (const b of s.bench || []) m[b.testId] = { value: b.value, edgeMm: b.edgeMm, grip: b.grip }; return m; }
-function decorate(d) { d._cfg = cfgDefaults(); d._bench = benchDraft(d); d._bw = L.bwOn(D, d.date || L.today()); d._bw0 = d._bw; d._cond = (d.bench && d.bench[0] && d.bench[0].conditions) || { temp: null, notes: '' }; d.run = d.run || {}; return d; }
+function decorate(d) { d._t0 = Date.now(); d._cfg = cfgDefaults(); d._bench = benchDraft(d); d._bw = L.bwOn(D, d.date || L.today()); d._bw0 = d._bw; d._cond = (d.bench && d.bench[0] && d.bench[0].conditions) || { temp: null, notes: '' }; d.run = d.run || {}; return d; }
 function newDraft(type) {
   const ld = lastDone(); return decorate({ id: L.uid('s_'), date: ui.day && ui.day <= L.today() ? ui.day : L.today(), time: nowTime(), type: type || (ld && ld.type !== 'running' ? ld.type : 'bouldering'), status: 'done', venue: lastVenue(),
     durationMin: null, rpe: null, climbs: [], sets: [], bench: [], run: {}, notes: '', warmupDone: false, _isNew: true });

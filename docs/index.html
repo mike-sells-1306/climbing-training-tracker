@@ -39,7 +39,7 @@ p{margin:0 0 10px}a{color:var(--hand)}
 .small{font-size:14px}.muted{color:var(--muted)}.nowrap{white-space:nowrap}.grow{flex:1}.err{color:var(--finish);font-weight:600}.ok{color:var(--start);font-weight:600}
 .lead{font-size:17px;max-width:62ch}.eyebrow{font-size:14px;font-weight:600;margin:0 0 4px;opacity:.85}
 .top{display:flex;align-items:center;gap:10px;padding:10px max(4vw,14px);max-width:760px;margin:0 auto}
-.brand{display:flex;align-items:center;gap:8px;font:700 20px/1 var(--fd);flex:1;white-space:nowrap;overflow:hidden}.brand span{overflow:hidden;text-overflow:ellipsis}@media(max-width:480px){.brand .long{display:none}}
+.brand{display:flex;align-items:center;gap:8px;font:700 20px/1 var(--fd);flex:1;white-space:nowrap;overflow:hidden}.brand span{overflow:hidden;text-overflow:ellipsis}.brand .short{display:none}@media(max-width:480px){.brand .long{display:none}.brand .short{display:inline}}
 .brand svg{width:26px;height:26px}
 main{max-width:760px;margin:0 auto}
 .band{padding:18px max(4vw,14px)}
@@ -110,7 +110,8 @@ input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--i
 .plan-note{border-color:var(--start)}
 .savebar{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--bg);padding:10px 0;display:grid;gap:8px;grid-template-columns:1fr;z-index:2}
 @media(min-width:600px){.savebar{grid-template-columns:2fr repeat(3,auto)}}
-.conflict{border:2px solid var(--foot)}
+.conflict{border:2px solid var(--foot)}.backup{border:2px solid var(--hand)}
+.health{list-style:none;padding:0;margin:10px 0}.health li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.health .led{margin-top:6px}.health .hv{display:grid;text-align:right;min-width:92px}.health .hv b{font:700 26px/1.1 var(--fd)}
 .weeknav{display:flex;align-items:center;gap:10px;margin:14px 0 6px}.weeknav>div{flex:1;display:grid;text-align:center}
 .compl b{font:700 22px var(--fd)}
 .days{list-style:none;padding:0;margin:0}.days>li{border-top:1px solid var(--line);padding:8px 0}.days>li.today .day-h strong{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
@@ -160,7 +161,7 @@ td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
 </head>
 <body>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="6" fill="#e7cfa2"/><circle cx="10" cy="10" r="3" fill="#12a14b"/><circle cx="22" cy="10" r="3" fill="#1677e0"/><circle cx="10" cy="22" r="3" fill="#ee8600"/><circle cx="22" cy="22" r="3" fill="#d4177a"/></svg><span><span class="long">Climbing </span>Training Tracker</span></div>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="6" fill="#e7cfa2"/><circle cx="10" cy="10" r="3" fill="#12a14b"/><circle cx="22" cy="10" r="3" fill="#1677e0"/><circle cx="10" cy="22" r="3" fill="#ee8600"/><circle cx="22" cy="22" r="3" fill="#d4177a"/></svg><span class="long">Climbing Training Tracker</span><span class="short">Climb Tracker</span></div>
   <div id="sync"></div>
   <button type="button" class="icon-btn" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </header>
@@ -342,22 +343,34 @@ L.plannedLoad = s => s.planned ? (+s.planned.rpe || 0) * (+s.planned.durationMin
 L.sorted = state => (state.sessions || []).slice().sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 
 // Limit grade as of a date: hardest send in the previous 56 days, else the profile's stated limit, else hardest ever attempted.
-L.limitV = (state, asOf) => {
-  const from = L.addDays(asOf, -56); let best = null, tried = null;
-  for (const s of state.sessions || []) {
-    if (!L.isDone(s) || s.date > asOf) continue;
-    for (const c of s.climbs || []) {
-      const v = L.gradeV(c.grade, c.scale); if (v == null) continue;
-      if (tried == null || v > tried) tried = v;
-      if (c.sent && s.date >= from && (best == null || v > best)) best = v;
-    }
+// Indexed once per sessions list (the store replaces the list on every change), then answered per date from a memo.
+const LIMIT_CACHE = new WeakMap();
+const firstAfter = (arr, date) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m][0] <= date) lo = m + 1; else hi = m; } return lo; };
+L.limitIndex = state => {
+  const list = state.sessions || []; const pl = state.profile && state.profile.limitV;
+  const hit = LIMIT_CACHE.get(list); if (hit && hit.len === list.length && hit.pl === pl) return hit.at;
+  const sends = [], tries = [];
+  for (const s of list) {
+    if (!L.isDone(s)) continue;
+    for (const c of s.climbs || []) { const v = L.gradeV(c.grade, c.scale); if (v == null) continue; tries.push([s.date, v]); if (c.sent) sends.push([s.date, v]); }
   }
-  if (best != null) return { v: best, basis: 'hardest send in the last 8 weeks' };
-  const p = state.profile && state.profile.limitV;
-  if (p != null && p !== '') return { v: +p, basis: 'limit grade set in your profile' };
-  if (tried != null) return { v: tried, basis: 'hardest grade attempted' };
-  return { v: null, basis: 'no climbs logged yet' };
+  const byDate = (a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; sends.sort(byDate); tries.sort(byDate);
+  const prefMax = []; let mx = null; for (const t of tries) { mx = mx == null || t[1] > mx ? t[1] : mx; prefMax.push(mx); }
+  const memo = new Map();
+  const at = asOf => {
+    if (memo.has(asOf)) return memo.get(asOf);
+    const from = L.addDays(asOf, -56); let best = null;
+    for (let i = firstAfter(sends, asOf) - 1; i >= 0 && sends[i][0] >= from; i--) if (best == null || sends[i][1] > best) best = sends[i][1];
+    const ti = firstAfter(tries, asOf) - 1; const tried = ti >= 0 ? prefMax[ti] : null;
+    const r = best != null ? { v: best, basis: 'hardest send in the last 8 weeks' }
+      : pl != null && pl !== '' ? { v: +pl, basis: 'limit grade set in your profile' }
+      : tried != null ? { v: tried, basis: 'hardest grade attempted' } : { v: null, basis: 'no climbs logged yet' };
+    memo.set(asOf, r); return r;
+  };
+  LIMIT_CACHE.set(list, { len: list.length, pl, at });
+  return at;
 };
+L.limitV = (state, asOf) => L.limitIndex(state)(asOf);
 L.sessionFinger = (state, s, T) => {
   T = T || L.T(state);
   const lim = L.limitV(state, s.date);
@@ -692,6 +705,29 @@ L.blockReview = (state, block) => {
   return { rows, goals };
 };
 
+/* ---------- tracker health: the success measures, computed from the log ---------- */
+const pct = (a, b) => b ? Math.round(100 * a / b) : null;
+L.median = xs => { const a = xs.slice().sort((x, y) => x - y); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+L.trackerHealth = (state, from, to, today) => {
+  today = today || L.today(); if (to > today) to = today; const T = L.T(state);
+  const all = state.sessions || []; const inRange = all.filter(s => s.date >= from && s.date <= to);
+  const due = inRange.filter(s => s.planned && !(s.status === 'planned' && s.date >= today));
+  const answered = due.filter(s => s.status !== 'planned').length, completed = due.filter(L.isDone).length;
+  const timed = inRange.filter(s => L.isDone(s) && +s.logSec > 0).map(s => +s.logSec);
+  const ended = (state.blocks || []).filter(b => b.end >= from && b.end <= to && b.end < today);
+  const retested = ended.filter(b => all.some(s => L.isDone(s) && (s.bench || []).length && s.date >= L.addDays(b.end, -7) && s.date <= L.addDays(b.end, 7)));
+  const flags = L.flags(state, today, T); const decisions = (state.decisions || []).filter(d => d.date >= from && d.date <= to);
+  const row = (key, label, value, target, better, detail, note) => ({ key, label, value, target, better, detail, note, ok: value == null ? null : better === 'low' ? value <= target : value >= target });
+  return [
+    row('logged', 'Planned sessions logged or skipped', pct(answered, due.length), 90, 'high', `${answered} of ${due.length} due`, 'Stands in for "sessions logged out of sessions trained": the app cannot see sessions you never log.'),
+    row('time', 'Median time to log a session', timed.length ? Math.round(L.median(timed)) : null, 60, 'low', `${timed.length} log${timed.length === 1 ? '' : 's'} timed`, 'Timed from opening the log to saving it.'),
+    row('compliance', 'Planned sessions done or modified', pct(completed, due.length), 80, 'high', `${completed} of ${due.length} due`),
+    row('retest', 'Blocks retested at the end', pct(retested.length, ended.length), 100, 'high', `${retested.length} of ${ended.length} finished block${ended.length === 1 ? '' : 's'}`),
+    row('why', 'Flags with a "why"', flags.length ? pct(flags.filter(f => f.why && L.SOURCES[f.src]).length, flags.length) : 100, 100, 'high', `${flags.length} flag${flags.length === 1 ? '' : 's'} right now`),
+    row('decisions', 'Decisions changed by a flag or review', decisions.length, 1, 'high', 'Tap "I changed my plan because of this" under a flag\'s why.', 'Aim for at least one per block.')
+  ];
+};
+
 /* ---------- edits with history (NFR-02) ---------- */
 L.withHistory = (old, next) => {
   if (!old) return { ...next, createdAt: next.createdAt || L.nowISO(), updatedAt: L.nowISO(), rev: 1, history: [] };
@@ -700,13 +736,26 @@ L.withHistory = (old, next) => {
 };
 
 /* ---------- export / import (NFR-03) ---------- */
-L.COLLECTIONS = ['bodyweight', 'goals', 'seasons', 'blocks', 'templates', 'sessions', 'pain'];
-L.exportData = state => ({ app: 'climbing-training-tracker', schema: 1, exportedAt: L.nowISO(), profile: state.profile || {}, ...Object.fromEntries(L.COLLECTIONS.map(k => [k, state[k] || []])) });
+L.COLLECTIONS = ['bodyweight', 'goals', 'seasons', 'blocks', 'templates', 'sessions', 'pain', 'decisions'];
+/* Data format version. Bump it whenever stored fields change, and add a step to L.migrate.
+   1: v1 (3 Dec 2026). 2: adds the decisions list and session.logSec (v1.1). */
+L.SCHEMA = 2;
+L.schemaOf = data => +((data && data.profile && data.profile.schema) || (data && data.schema) || 1);
+// Bring stored or imported data up to the current format. Steps only add or fill fields, so running it twice is harmless.
+L.migrate = data => {
+  const from = L.schemaOf(data);
+  if (from > L.SCHEMA) throw new Error(`This data was saved by a newer version of the tracker (format ${from}, this app reads up to ${L.SCHEMA}). Reload the app to update it first.`);
+  const out = { ...data };
+  for (const k of L.COLLECTIONS) if (!Array.isArray(out[k])) out[k] = [];      // step 1 -> 2: decisions list
+  if (out.profile && out.profile.setupDone && out.profile.schema !== L.SCHEMA) out.profile = { ...out.profile, schema: L.SCHEMA };
+  return { data: out, from, changed: from !== L.SCHEMA || L.COLLECTIONS.some(k => !Array.isArray(data[k])) };
+};
+L.exportData = state => ({ app: 'climbing-training-tracker', schema: L.SCHEMA, exportedAt: L.nowISO(), profile: state.profile || {}, ...Object.fromEntries(L.COLLECTIONS.map(k => [k, state[k] || []])) });
 L.importData = obj => {
   if (!obj || obj.app !== 'climbing-training-tracker') throw new Error('Not a tracker export file.');
-  const out = { profile: obj.profile || {} };
+  const out = { profile: obj.profile || {}, schema: obj.schema };
   for (const k of L.COLLECTIONS) { if (obj[k] != null && !Array.isArray(obj[k])) throw new Error(`"${k}" should be a list.`); out[k] = obj[k] || []; }
-  return out;
+  const m = L.migrate(out).data; delete m.schema; return m;
 };
 const csvCell = v => { if (v == null) return ''; const s = Array.isArray(v) ? v.join(';') : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 L.toCSV = (rows, cols) => [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
@@ -809,10 +858,10 @@ const Store = (() => {
   const LS_CACHE = 'cbt-cache-v1', LS_OUT = 'cbt-outbox-v1';
   const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
-  const LISTS = ['bodyweight', 'goals', 'seasons', 'blocks', 'templates'];
+  const LISTS = ['bodyweight', 'goals', 'seasons', 'blocks', 'templates', 'decisions'];
   const COLS = ['sessions', 'pain'];
   const clone = x => JSON.parse(JSON.stringify(x));
-  const data = { profile: {}, bodyweight: [], goals: [], seasons: [], blocks: [], templates: [], sessions: [], pain: [] };
+  const data = { profile: {}, bodyweight: [], goals: [], seasons: [], blocks: [], templates: [], sessions: [], pain: [], decisions: [] };
   let db = null, base = null, mode = 'starting', onChange = () => {}, onStatus = () => {}, onRemoteEdit = () => {};
   const fresh = {}; let outbox = lsGet(LS_OUT) || {}; let pending = 0; let lastError = null; let staleTimer = null; let stale = false;
 
@@ -831,7 +880,7 @@ const Store = (() => {
   const overlay = () => {
     for (const e of Object.values(outbox)) {
       if (e.kind === 'doc') { if (e.path === 'profile') data.profile = clone(e.data); else data[e.path] = clone(e.data.items || []); }
-      else { const arr = data[e.col]; const i = arr.findIndex(x => x.id === e.id); if (e.del) { if (i >= 0) arr.splice(i, 1); } else if (i >= 0) arr[i] = clone(e.data); else arr.push(clone(e.data)); }
+      else { const arr = data[e.col].slice(); const i = arr.findIndex(x => x.id === e.id); if (e.del) { if (i >= 0) arr.splice(i, 1); } else if (i >= 0) arr[i] = clone(e.data); else arr.push(clone(e.data)); data[e.col] = arr; }
     }
   };
   // A snapshot the store has not confirmed may be partial; when this device already holds that data, wait for the confirmed one.
@@ -894,9 +943,12 @@ const Store = (() => {
     if (PAGES) { try { cache = await Disk.get(LS_CACHE); } catch (e) { diskBroken = true; } if (!cache) cache = lsGet(LS_CACHE); }
     else cache = lsGet(LS_CACHE);
     hadCache = !!(cache && cache.profile && cache.profile.setupDone); if (cache) for (const k of Object.keys(data)) if (cache[k] != null) data[k] = cache[k];
-    overlay(); onChange('cache');
+    overlay();
+    let migrated = false;
+    try { const m = window.Logic.migrate(data); if (m.changed) { Object.assign(data, m.data); migrated = true; } } catch (e) { lastError = e.message; }
+    onChange('cache');
     if (PAGES) {
-      mode = 'local';
+      mode = 'local'; if (migrated) persist();
       try { persisted = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : null; } catch (e) { persisted = null; }
       emitStatus(); onChange('mode'); return;
     }
@@ -908,7 +960,7 @@ const Store = (() => {
     subscribe(); flush(); setInterval(flush, 30000); window.addEventListener('online', flush);
   }
 
-  const upsert = (k, x) => { const i = data[k].findIndex(y => y.id === x.id); if (i >= 0) data[k][i] = x; else data[k].push(x); };
+  const upsert = (k, x) => { const arr = data[k].slice(); const i = arr.findIndex(y => y.id === x.id); if (i >= 0) arr[i] = x; else arr.push(x); data[k] = arr; };
   return {
     data, init, status, flush,
     saveProfile(p) { data.profile = p; return write({ kind: 'doc', path: 'profile', data: clone(p) }); },
@@ -969,7 +1021,9 @@ function flagCard(f, i) {
     <div class="flag-h"><span class="led ${f.level === 'info' ? 'led-foot' : 'led-finish'}"></span><div><strong>${esc(f.title)}</strong><p>${esc(f.msg)}</p></div></div>
     <button type="button" class="why-btn" data-act="why" data-id="${esc(f.id)}" aria-expanded="${!!open}">${open ? 'Hide why' : 'Why?'}</button>
     ${open ? `<div class="why"><p>${esc(f.why)}</p>${(f.data || []).length ? `<dl>${f.data.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
-      <p class="small">Rule ${esc(f.req)} · Source: ${srcLink(f.src)}</p></div>` : ''}
+      <p class="small">Rule ${esc(f.req)} · Source: ${srcLink(f.src)}</p>
+      ${(() => { const dec = (D.decisions || []).find(x => x.flagId === f.id); return dec ? `<p class="small ok">You changed your plan because of this (${esc(fmtShort(dec.date))}). <button type="button" class="link small" data-act="decide" data-id="${esc(f.id)}">Undo</button></p>`
+        : `<button type="button" class="btn ghost small" data-act="decide" data-id="${esc(f.id)}" data-title="${esc(f.title)}" data-req="${esc(f.req)}">I changed my plan because of this</button>`; })()}</div>` : ''}
   </article>`;
 }
 function warnList(ws) {
@@ -1110,7 +1164,7 @@ const lastDone = type => L.sorted(D).filter(s => L.isDone(s) && (!type || s.type
 const lastVenue = () => { const s = L.sorted(D).filter(s => L.isDone(s) && s.venue && s.venue.name).pop(); return s ? clone(s.venue) : { io: 'indoor', name: '' }; };
 const cfgDefaults = () => ({ style: 'flash', attempts: 1, angle: '', holds: [], moves: [], board: (P().equipment || {}).board && P().equipment.board !== 'none' ? P().equipment.board : '', boardAngle: (P().equipment || {}).boardAngle || 40, tags: false });
 function benchDraft(s) { const m = {}; for (const b of s.bench || []) m[b.testId] = { value: b.value, edgeMm: b.edgeMm, grip: b.grip }; return m; }
-function decorate(d) { d._cfg = cfgDefaults(); d._bench = benchDraft(d); d._bw = L.bwOn(D, d.date || L.today()); d._bw0 = d._bw; d._cond = (d.bench && d.bench[0] && d.bench[0].conditions) || { temp: null, notes: '' }; d.run = d.run || {}; return d; }
+function decorate(d) { d._t0 = Date.now(); d._cfg = cfgDefaults(); d._bench = benchDraft(d); d._bw = L.bwOn(D, d.date || L.today()); d._bw0 = d._bw; d._cond = (d.bench && d.bench[0] && d.bench[0].conditions) || { temp: null, notes: '' }; d.run = d.run || {}; return d; }
 function newDraft(type) {
   const ld = lastDone(); return decorate({ id: L.uid('s_'), date: ui.day && ui.day <= L.today() ? ui.day : L.today(), time: nowTime(), type: type || (ld && ld.type !== 'running' ? ld.type : 'bouldering'), status: 'done', venue: lastVenue(),
     durationMin: null, rpe: null, climbs: [], sets: [], bench: [], run: {}, notes: '', warmupDone: false, _isNew: true });
@@ -1220,6 +1274,7 @@ VIEWS.today = () => {
       ${sel <= today ? `<div class="row wrap">${btn('Log a session', 'log-new', {}, 'primary')}${lastTypes.map(s => btn('Repeat ' + esc(sessionTitle(s).toLowerCase()), 'log-repeat', { id: s.id })).join('')}</div>` : btn('Add a session', 'add', { date: sel })}</div>`}
     ${list.length && sel <= today ? `<div class="row">${btn('Log another session', 'log-new', {}, 'ghost')}</div>` : ''}
   </section>
+  ${backupNudge()}
   <section class="band">
     <div class="sec-h"><h2>Flags</h2><span class="count">${flags.length}</span></div>
     ${flags.length ? flags.map(flagCard).join('') : `<p class="muted">No flags. Load, finger load, spacing and pain are all inside your limits.</p>`}
@@ -1233,6 +1288,14 @@ VIEWS.today = () => {
   <section class="band"><div class="row wrap">${btn('Log pain', 'pain', {}, 'ghost')}${btn('Bodyweight', 'bw', {}, 'ghost')}${btn('Import runs', 'runs', {}, 'ghost')}</div>
     <p class="small muted note">Not medical advice. Flags are rules of thumb with sources listed in Settings.</p></section>`;
 };
+function backupAge() { const t = P().lastExport; return t ? L.diffDays(t.slice(0, 10), L.today()) : null; }
+function backupNudge() {
+  const age = backupAge(); const logged = D.sessions.filter(L.isDone).length;
+  if (!logged || (age != null && age < 7)) return '';
+  return `<section class="band"><div class="card backup"><div class="sec-h"><h2>Back up your log</h2></div>
+    <p class="small">${age == null ? 'No backup yet.' : `Last backup ${age} days ago.`} Your log lives only on this device; a backup in iCloud Drive or Google Drive keeps it safe if the phone is lost or the app is removed.</p>
+    ${btn('Back up now', 'backup', {}, 'primary')}</div></section>`;
+}
 function loadPanel(wc, T) {
   if (wc.baseWeeks < 2) return `<div class="kv"><span>Load so far</span><b>${Math.round(wc.load)}</b><span class="muted">RPE × min</span></div><div class="kv"><span>Finger load</span><b>${Math.round(wc.finger)}</b><span class="muted">${wc.tut} s hanging · ${wc.near} limit tries</span></div>
     <p class="small muted">Spike flags start once you have 2 weeks of logs to compare against.</p>`;
@@ -1440,7 +1503,21 @@ VIEWS.progress = () => {
 /* ---------- Review (INS-01, INS-02, INS-03) ---------- */
 VIEWS.review = () => {
   const today = L.today(); const rv = ui.rev;
-  const tabs = `<div class="row">${uchip('Week', 'rev.view', 'week', rv.view)}${uchip('Block', 'rev.view', 'block', rv.view)}${uchip('All flags', 'rev.view', 'flags', rv.view)}</div>`;
+  const tabs = `<div class="row">${uchip('Week', 'rev.view', 'week', rv.view)}${uchip('Block', 'rev.view', 'block', rv.view)}${uchip('All flags', 'rev.view', 'flags', rv.view)}${uchip('Tracker health', 'rev.view', 'health', rv.view)}</div>`;
+  if (rv.view === 'health') {
+    const cur = L.blockFor(D, today); const prev = (D.blocks || []).filter(b => b.end < today).sort((a, b) => b.end.localeCompare(a.end))[0];
+    const periods = [['block', 'This block', cur && cur.start], ['last', 'Last block', prev && prev.start], ['6w', 'Last 6 weeks', L.addDays(today, -41)]].filter(p => p[2]);
+    const sel = periods.find(p => p[0] === rv.hp) || periods[0]; const from = sel[2]; const to = sel[0] === 'last' ? prev.end : today;
+    const rows = L.trackerHealth(D, from, to, today);
+    const fmtV = r => r.value == null ? '–' : r.key === 'time' ? `${r.value} s` : r.key === 'decisions' ? String(r.value) : `${r.value}%`;
+    const fmtT = r => r.key === 'time' ? `${r.target} s or less` : r.key === 'decisions' ? `${r.target}+ per block` : `${r.target}%${r.target < 100 ? ' or more' : ''}`;
+    return `<section class="band"><h1>Review</h1>${tabs}
+      <p class="small muted">The success measures from your requirements doc, worked out from your own log: is the tracker itself working?</p>
+      <div class="row">${periods.map(p => uchip(p[1], 'rev.hp', p[0], sel[0])).join('')}</div><p class="small muted">${esc(fmtShort(from))} to ${esc(fmtShort(to))}</p>
+      <ul class="health">${rows.map(r => `<li><span class="led ${r.ok == null ? 'led-off' : r.ok ? 'led-start' : 'led-foot'}"></span><div class="grow"><strong>${esc(r.label)}</strong><p class="small muted">${esc(r.detail)}${r.note ? ' · ' + esc(r.note) : ''}</p></div>
+        <div class="hv"><b>${esc(fmtV(r))}</b><small class="muted">target ${esc(fmtT(r))}</small></div></li>`).join('')}</ul>
+      <p class="small muted">Green: on target. Orange: not yet. Grey: not enough data.</p></section>`;
+  }
   if (rv.view === 'flags') { const f = L.flags(D, today); return `<section class="band"><h1>Review</h1>${tabs}${f.length ? f.map(flagCard).join('') : '<p class="muted">No flags right now.</p>'}</section>`; }
   if (rv.view === 'block') {
     const blocks = (D.blocks || []).slice().sort((a, b) => b.start.localeCompare(a.start));
@@ -1459,7 +1536,7 @@ VIEWS.review = () => {
   const curWs = L.weekStart(today); const ws = rv.ws || L.addDays(curWs, -7);
   const w = L.weeklyReview(D, ws, today); const isCur = ws === curWs;
   const due = w.comp.planned - w.comp.upcoming; const head = `${w.done} session${w.done === 1 ? '' : 's'} logged${due > 0 ? `, ${w.comp.done + w.comp.modified} of ${due} planned done (${w.comp.pct}%)` : ''}, load ${Math.round(w.wc.load)}${w.wc.ratio ? ' (' + r1(w.wc.ratio) + '× average)' : ''}, ${w.flags.length} flag${w.flags.length === 1 ? '' : 's'}.`;
-  const lastExp = P().lastExport; const expDays = window.__PLATFORM === 'pages' ? 14 : 30; const expOld = !lastExp || L.diffDays(lastExp.slice(0, 10), today) > expDays;
+  const lastExp = P().lastExport; const expDays = window.__PLATFORM === 'pages' ? 7 : 30; const expOld = !lastExp || L.diffDays(lastExp.slice(0, 10), today) > expDays;
   return `<section class="band"><h1>Review</h1>${tabs}
     <div class="weeknav">${btn('‹', 'rev-week', { delta: -7 }, 'icon')}<div><strong>${isCur ? 'This week so far' : 'Week of ' + esc(fmtShort(ws))}</strong><span class="muted small">${esc(fmtShort(ws))} to ${esc(fmtShort(w.we))}</span></div>${btn('›', 'rev-week', { delta: 7 }, 'icon')}</div>
     <p class="headline">${esc(head)}</p>
@@ -1475,7 +1552,7 @@ VIEWS.review = () => {
     <h2>Pain</h2>${w.pain.length ? `<ul class="plain">${w.pain.map(p => `<li>${esc(p.site)}: ${p.now != null ? p.now + '/10' : 'none logged'} <span class="muted">(week before ${p.prev != null ? p.prev + '/10' : '–'})</span></li>`).join('')}</ul>` : '<p class="muted small">No pain logged.</p>'}
     <h2>Skipped</h2>${w.skips.length ? `<ul class="plain">${w.skips.map(s => `<li>${esc(fmtShort(s.date))} ${esc(s.name)}: <b>${esc(s.reason)}</b></li>`).join('')}</ul>` : '<p class="muted small">Nothing skipped.</p>'}
     ${w.comp.rows.length ? `<h2>Target vs actual</h2><table class="stack"><thead><tr><th>Day</th><th>Exercise</th><th>Target</th><th>Actual</th></tr></thead><tbody>${w.comp.rows.map(r => `<tr><td>${esc(fmtShort(r.date))}</td><td>${esc(r.name)}</td><td>${esc(r.target)}</td><td>${esc(r.actual)}</td></tr>`).join('')}</tbody></table>` : ''}
-    ${expOld ? `<p class="small note">No export in the last ${expDays} days. ${btn('Download a backup', 'export-json', {}, 'link')}</p>` : ''}
+    ${expOld ? `<p class="small note">No backup in the last ${expDays} days. ${btn('Back up now', 'backup', {}, 'link')}</p>` : ''}
   </section>`;
 };
 
@@ -1509,9 +1586,9 @@ VIEWS.settings = () => {
       <p class="small"><b>Coming from the claude.ai version?</b> Export JSON there, then Import JSON here.</p>` : ''}
       <p class="small" ${st.platform === 'pages' ? 'hidden' : ''}>${st.mode === 'db' ? 'Stored in your private area of this page’s database. People you share the page with, editors included, cannot read it. A copy stays on this device so the log still opens without signal; changes made offline sync when you reconnect.' : 'The database is not available here, so data is saved on this device only. Export regularly.'}</p>
       ${st.error ? `<p class="err">${esc(st.error)}</p>` : ''}${st.waiting ? `<p class="small">${st.waiting} change${st.waiting > 1 ? 's' : ''} waiting to sync. ${btn('Retry now', 'flush', {}, 'link')}</p>` : ''}
-      <div class="row wrap">${btn('Export everything (JSON)', 'export-json', {}, 'primary')}${btn('Import JSON', 'import-json')}${btn('Import runs (GPX, TCX, CSV)', 'runs')}</div>
+      <div class="row wrap">${btn('Back up now', 'backup', {}, 'primary')}${btn('Download JSON', 'export-json')}${btn('Import JSON', 'import-json')}${btn('Import runs (GPX, TCX, CSV)', 'runs')}</div>
       <p class="small muted">CSV tables:</p><div class="row wrap">${Object.keys(L.exportCSVs({ ...D, sessions: [] })).map(f => btn(f, 'export-csv', { file: f }, 'ghost small')).join('')}</div>
-      <p class="small muted">${P().lastExport ? 'Last JSON export ' + esc(fmtDay(P().lastExport.slice(0, 10))) + '.' : 'Not exported yet.'} ${D.sessions.length} sessions, ${D.pain.length} pain entries.</p></div>
+      <p class="small muted">${P().lastExport ? 'Last backup ' + esc(fmtDay(P().lastExport.slice(0, 10))) + '.' : 'No backup yet.'} Back up now opens your phone’s share sheet: choose Save to Files (iCloud Drive) or Google Drive. ${D.sessions.length} sessions, ${D.pain.length} pain entries.</p></div>
     <div class="card"><h2>Safety</h2><p class="small">This tracker is a training log, not medical advice. Flags are conservative rules of thumb, each linked to its source; they prompt a check, never a verdict. It does not diagnose injuries. If pain is sharp, sudden, comes with a pop, swelling or bruising, or does not settle, see a physiotherapist or doctor.</p></div>
   </section>`;
 };
@@ -1622,14 +1699,14 @@ Object.assign(ACT, {
   uset: d => { setPath(ui, d.path, parseVal(d)); render(); },
   utoggle: d => { setPath(ui, d.path, !getPath(ui, d.path)); render(); },
   sset: d => { setPath(ui.sheet, d.path, parseVal(d)); renderSheet(); },
-  dset: d => { setPath(ui.draft, d.path, parseVal(d)); if (d.path === 'type' && ui.draft.type === 'benchmark') ui.draft._bw = ui.draft._bw ?? L.bwOn(D, ui.draft.date); render(); },
+  dset: d => { setPath(ui.draft, d.path, parseVal(d)); ui.draftChanged = true; if (d.path === 'type' && ui.draft.type === 'benchmark') ui.draft._bw = ui.draft._bw ?? L.bwOn(D, ui.draft.date); render(); },
   dtoggle: d => { setPath(ui.draft, d.path, !getPath(ui.draft, d.path)); render(); },
   pset: d => { const p = clone(P()); setPath(p, d.path, parseVal(d)); Store.saveProfile(p); render(); },
   ptoggle: d => { const p = clone(P()); setPath(p, d.path, !getPath(p, d.path)); Store.saveProfile(p); render(); },
   dur: d => { ui.draft.durationMin = Math.max(0, (+ui.draft.durationMin || 0) + +d.delta); render(); },
   'cfg-att': d => { const c = ui.draft._cfg; c.attempts = Math.max(1, c.attempts + +d.delta); render(); },
   'cfg-tag': d => { const a = ui.draft._cfg[d.field]; const i = a.indexOf(d.val); if (i >= 0) a.splice(i, 1); else a.push(d.val); render(); },
-  'climb-add': d => { const c = ui.draft._cfg; const isBoard = ui.draft.type === 'board';
+  'climb-add': d => { ui.draftChanged = true; const c = ui.draft._cfg; const isBoard = ui.draft.type === 'board';
     ui.draft.climbs.push({ id: L.uid('c_'), grade: d.grade, scale: scale(), style: c.style === 'attempt' ? 'attempt' : c.style, sent: c.style !== 'attempt', attempts: c.style === 'flash' || c.style === 'onsight' ? 1 : c.attempts,
       angle: isBoard ? `${c.boardAngle}°` : c.angle, holds: c.holds.slice(), moves: c.moves.slice(), ...(isBoard ? { board: c.board, boardAngle: c.boardAngle } : {}) });
     toast(`${d.grade} added`); render(); },
@@ -1654,6 +1731,7 @@ Object.assign(ACT, {
     const blk = L.blockFor(D, s.date); s.blockId = blk ? blk.id : null;
     if (old && d._baseRev != null && old.rev !== d._baseRev) s.conflict = { at: L.nowISO(), theirs: Object.fromEntries(Object.entries(old).filter(([k]) => k !== 'history' && k !== 'conflict')) };
     if (s.type === 'benchmark' && d._bw != null && d._bw !== d._bw0) { D.bodyweight = (D.bodyweight || []).filter(b => b.date !== s.date); D.bodyweight.push({ id: L.uid('bw_'), date: s.date, kg: d._bw }); Store.saveList('bodyweight'); }
+    if (!old || d._fromPlan) s.logSec = Math.max(1, Math.round((Date.now() - (d._t0 || Date.now())) / 1000));
     const warns = L.checkPlacement(D, s, s.date).filter(w => !w.info);
     s = saveS(old, s); ui.draft = null; ui.day = s.date === L.today() ? null : s.date; ui.draftConflict = false;
     toast(`Saved · load ${L.sessionLoad(s)}${s.status === 'modified' ? ' · marked modified' : ''}${warns.length ? ' · ' + warns[0].msg : ''}${blk ? '' : ' · outside any block'}`);
@@ -1732,6 +1810,20 @@ Object.assign(ACT, {
     closeSheet(); toast(`${rs.length} run${rs.length > 1 ? 's' : ''} imported`); render(); },
   'import-json': () => openSheet({ kind: 'importJson', title: 'Import JSON' }),
   'import-do': async () => { const s = ui.sheet; s.busy = true; renderSheet(); await Store.replaceAll(s.data, (a, b) => { s.done = a; s.total = b; renderSheet(); }); closeSheet(); toast('Import complete'); render(); },
+  backup: async () => {
+    const name = `climbing-tracker-backup-${L.today()}.json`; const text = JSON.stringify(L.exportData(D), null, 1);
+    const mark = () => { const p = clone(P()); p.lastExport = L.nowISO(); Store.saveProfile(p); render(); };
+    let file = null; try { file = new File([text], name, { type: 'application/json' }); } catch (e) { file = null; }
+    if (file && navigator.canShare && navigator.share) {
+      let ok = false; try { ok = navigator.canShare({ files: [file] }); } catch (e) { ok = false; }
+      if (ok) { try { await navigator.share({ files: [file], title: 'Climbing tracker backup' }); mark(); toast('Backup saved'); return; }
+        catch (e) { if (e && e.name === 'AbortError') { toast('Backup cancelled'); return; } } }
+    }
+    if (await saveFile(name, text)) mark();
+  },
+  decide: d => { const ex = (D.decisions || []).find(x => x.flagId === d.id);
+    D.decisions = ex ? D.decisions.filter(x => x !== ex) : [...(D.decisions || []), { id: L.uid('d_'), flagId: d.id, req: d.req || '', title: d.title || '', date: L.today(), at: L.nowISO() }];
+    Store.saveList('decisions'); toast(ex ? 'Removed' : 'Noted: counts toward tracker health'); render(); },
   'export-json': async () => { const ok = await saveFile(`climbing-tracker-${L.today()}.json`, JSON.stringify(L.exportData(D), null, 1)); if (ok) { const p = clone(P()); p.lastExport = L.nowISO(); Store.saveProfile(p); render(); } },
   'export-csv': d => saveFile(d.file.replace('.csv', `-${L.today()}.csv`), L.exportCSVs(D)[d.file]),
   'copy-text': async () => { try { await navigator.clipboard.writeText(ui.sheet.text); toast('Copied'); } catch (e) { const t = document.querySelector('#sheet textarea'); t.select(); toast('Select all and copy'); } },
@@ -1748,7 +1840,7 @@ Object.assign(ACT, {
     if (!s.bw) { s.err = 'Add your bodyweight; benchmark % bodyweight needs it.'; return render(); }
     if (!Object.values(s.av).some(m => +m > 0)) { s.err = 'Mark at least one day as available.'; return render(); }
     if (s.goal.target === '' || s.goal.target == null) { s.err = 'Set a target for your first goal.'; return render(); }
-    const profile = { setupDone: true, createdAt: L.nowISO(), disciplines: ['bouldering', 'board'], boulderScale: s.boulderScale, units: s.units, limitV: s.limitV === '' ? '' : +s.limitV,
+    const profile = { setupDone: true, schema: L.SCHEMA, createdAt: L.nowISO(), disciplines: ['bouldering', 'board'], boulderScale: s.boulderScale, units: s.units, limitV: s.limitV === '' ? '' : +s.limitV,
       equipment: { ...s.eq, boardAngle: +s.eq.boardAngle || 40 }, availability: Object.fromEntries(Object.entries(s.av).map(([k, v]) => [k, +v])), thresholds: {} };
     const goal = { id: L.uid('g_'), type: s.goal.type, status: 'active', createdAt: L.nowISO(), deadline: s.goal.deadline,
       ...(s.goal.type === 'outcome' ? { title: `Send ${L.vToDisplay(+s.goal.target, s.boulderScale)}`, metric: 'grade', target: +s.goal.target, baseline: s.limitV === '' ? '' : +s.limitV }
@@ -1799,6 +1891,7 @@ function route() {
   const h = (location.hash || '#today').slice(1);
   ui.tab = TAB_IDS.includes(h) ? h : 'today';
   if (ui.tab !== 'log' && ui.draft && ui.draft._isNew && !ui.draftChanged && !(ui.draft.climbs || []).length) ui.draft = null;
+  if (ui.tab === 'log' && ui.draft && !ui.draftChanged) ui.draft._t0 = Date.now();
   ui.sheet = null; ui.lastTab = null; render(); window.scrollTo(0, 0);
 }
 let rq = null; const schedule = () => { if (rq) return; rq = requestAnimationFrame(() => { rq = null; render(); }); };
@@ -1822,6 +1915,7 @@ Store.init(() => schedule(), st => {
 route();
 if (window.__PLATFORM === 'pages' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__ct = { Store, ACT, ui, L };
+window.__ct.render = render;
 
 }
 </script>

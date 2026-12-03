@@ -13,6 +13,7 @@ Plan, log and review bouldering and board training from your phone. Every log fe
 - **Prove progress** with a fixed benchmark battery scheduled at the end of every block (max hang, weighted pull-up, front lever, finger endurance, max-distance move, hip mobility), charted raw and as % bodyweight, plus a grade pyramid with your consistent grade.
 - **Review** each week and each block: sessions done against planned, load trends, flags, new bests, pain trend and skip reasons.
 - **Import runs** from your watch (GPX, TCX, or a CSV such as Strava's activities export), with duplicates detected.
+- **Check the tracker itself:** Review → Tracker health works out the success measures from your own log: planned sessions logged, median time to log a session, compliance, end-of-block retests, and decisions you changed because of a flag.
 
 Bouldering and board climbing come first; sport climbing is planned for v2.
 
@@ -20,11 +21,11 @@ Bouldering and board climbing come first; sport climbing is planned for v2.
 
 Everything you log stays **in this browser on this device**: nothing is sent to any server, including GitHub. The code in this repository contains no personal data.
 
-- Each device keeps its own log. Use **Settings → Export everything (JSON)** for backups, and **Import JSON** to move your log to another device.
+- Each device keeps its own log. **Back up now** (on Today when a backup is due, or in Settings) opens your phone's share sheet so you can save the file to iCloud Drive or Google Drive; where sharing files isn't supported it downloads instead. **Import JSON** restores a backup or moves your log to another device.
 - **Install it** to your home screen so the browser keeps your data and the app opens without signal:
   - iPhone: open the link in Safari → Share → **Add to Home Screen**.
   - Android: open the link in Chrome → menu → **Install app**.
-- The Review tab reminds you to export if you have not done so for 14 days.
+- Today reminds you to back up when your last backup is more than 7 days old.
 
 ## Not medical advice
 
@@ -38,15 +39,19 @@ No dependencies beyond Python 3 with Pillow (for the icons) and Node 18+ (for th
 src/                 app sources: logic.js (pure rules), store.js (storage), ui.js, views*.js, actions.js, main.js, style.css, sw.js
 build.py             builds docs/ (GitHub Pages) and dist/ (single-file Claude artifact)
 docs/                the published site: page, service worker, manifest, icons
-tests/logic.test.js  26 tests, one per checkable acceptance test
+tests/logic.test.js  29 tests: one per checkable acceptance test, plus data migration and tracker health
+tests/perf.test.js   load test: 2,000 sessions, slowest calculation must stay under 300 ms
 tests/*_test.py      browser walkthroughs (Playwright)
 ```
 
 ```sh
 python3 build.py                           # rebuild docs/ and dist/
 TZ=Europe/London node tests/logic.test.js  # run the logic tests
+TZ=Europe/London node tests/perf.test.js   # run the load test
 ```
 
 Change files in `src/`, run `python3 build.py`, and commit `docs/` with your changes. GitHub Pages serves `docs/` from the `main` branch.
+
+Stored data carries a format number (`L.SCHEMA` in `src/logic.js`). When a change alters what is stored, bump it and add a step to `L.migrate`, so logs already on people's phones upgrade on their next open.
 
 The same sources also build a Claude artifact (`dist/index.html`), which stores data in the artifact's private per-user database instead of the device.

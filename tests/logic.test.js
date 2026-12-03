@@ -3,7 +3,7 @@ const L = require('../src/logic.js');
 let pass = 0; const t = (name, fn) => { try { fn(); pass++; console.log('ok  ', name); } catch (e) { console.log('FAIL', name, '\n    ', e.message); process.exitCode = 1; } };
 
 const mk = (o) => ({ id: L.uid('s_'), status: 'done', type: 'bouldering', durationMin: 60, rpe: 5, climbs: [], sets: [], bench: [], venue: { io: 'indoor' }, ...o });
-const base = () => ({ profile: { equipment: { hangboard: true, board: 'Kilter', pullupBar: true, weights: true }, availability: { 0: 90, 1: 0, 2: 90, 3: 0, 4: 90, 5: 120, 6: 0 } }, bodyweight: [], goals: [], seasons: [], blocks: [], templates: [], sessions: [], pain: [] });
+const base = () => ({ profile: { equipment: { hangboard: true, board: 'Kilter', pullupBar: true, weights: true }, availability: { 0: 90, 1: 0, 2: 90, 3: 0, 4: 90, 5: 120, 6: 0 } }, bodyweight: [], goals: [], seasons: [], blocks: [], templates: [], sessions: [], pain: [], decisions: [] });
 
 t('PRF-04 grades convert V<->Font and never change stored grade', () => {
   assert.strictEqual(L.gradeV('V5', 'V'), 5); assert.strictEqual(L.gradeV('7a+', 'Font'), 7); assert.strictEqual(L.gradeV('VB', 'V'), -1);
@@ -158,5 +158,31 @@ t('LOG-09 imports de-duplicate against manually logged runs', () => {
 t('NFR-06 every threshold names a documented source', () => {
   for (const x of L.THRESHOLDS) assert.ok(L.SOURCES[x.src], x.key);
   assert.strictEqual(L.defaultThresholds().maxConsecutive, 2);
+});
+t('Data format: v1 exports migrate to the current format; newer files are refused', () => {
+  const v1 = { app: 'climbing-training-tracker', schema: 1, profile: { setupDone: true }, bodyweight: [], goals: [], seasons: [], blocks: [], templates: [], sessions: [], pain: [] };
+  const back = L.importData(v1); assert.deepStrictEqual(back.decisions, []); assert.strictEqual(back.profile.schema, L.SCHEMA); assert.strictEqual(back.schema, undefined);
+  const again = L.migrate(back); assert.strictEqual(again.changed, false);
+  assert.throws(() => L.importData({ ...v1, schema: L.SCHEMA + 1 }), /newer version/);
+  assert.strictEqual(L.migrate({ profile: {} }).data.profile.schema, undefined); // not set up yet: leave the profile alone
+});
+t('Tracker health: success measures from the log', () => {
+  const st = base(); const today = '2026-12-03';
+  st.blocks.push({ id: 'b1', start: '2026-11-02', end: '2026-11-29' });
+  const plan = (date, extra) => ({ ...L.planFromTemplate(L.templateById(st, 'bt_run'), date), ...extra });
+  st.sessions.push(plan('2026-11-23', { status: 'done', durationMin: 30, rpe: 4, logSec: 40 }), plan('2026-11-24', { status: 'modified', durationMin: 20, rpe: 4, logSec: 80 }),
+    plan('2026-11-25', { status: 'skipped', skipReason: 'time' }), plan('2026-11-26', {}), plan('2026-12-05', {}),
+    mk({ date: '2026-11-28', type: 'benchmark', bench: [{ testId: 'maxhang', value: 12 }] }));
+  st.decisions.push({ id: 'd1', flagId: 'x', date: '2026-11-25' });
+  const h = Object.fromEntries(L.trackerHealth(st, '2026-11-02', '2026-12-31', today).map(r => [r.key, r]));
+  assert.strictEqual(h.logged.value, 75); assert.strictEqual(h.logged.ok, false); assert.strictEqual(h.compliance.value, 50);
+  assert.strictEqual(h.time.value, 60); assert.strictEqual(h.time.ok, true); assert.strictEqual(h.retest.value, 100); assert.strictEqual(h.decisions.value, 1);
+  assert.strictEqual(h.why.value, 100);
+});
+t('NFR-08 limit-grade index refreshes when the session list changes', () => {
+  const st = base(); st.sessions = [mk({ date: '2026-11-01', climbs: [{ grade: 'V4', scale: 'V', sent: true }] })];
+  assert.strictEqual(L.limitV(st, '2026-11-10').v, 4);
+  st.sessions = [...st.sessions, mk({ date: '2026-11-05', climbs: [{ grade: 'V6', scale: 'V', sent: true }] })];
+  assert.strictEqual(L.limitV(st, '2026-11-10').v, 6);
 });
 console.log(`\n${pass} passed`);

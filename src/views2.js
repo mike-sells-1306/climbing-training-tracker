@@ -92,7 +92,21 @@ VIEWS.progress = () => {
 /* ---------- Review (INS-01, INS-02, INS-03) ---------- */
 VIEWS.review = () => {
   const today = L.today(); const rv = ui.rev;
-  const tabs = `<div class="row">${uchip('Week', 'rev.view', 'week', rv.view)}${uchip('Block', 'rev.view', 'block', rv.view)}${uchip('All flags', 'rev.view', 'flags', rv.view)}</div>`;
+  const tabs = `<div class="row">${uchip('Week', 'rev.view', 'week', rv.view)}${uchip('Block', 'rev.view', 'block', rv.view)}${uchip('All flags', 'rev.view', 'flags', rv.view)}${uchip('Tracker health', 'rev.view', 'health', rv.view)}</div>`;
+  if (rv.view === 'health') {
+    const cur = L.blockFor(D, today); const prev = (D.blocks || []).filter(b => b.end < today).sort((a, b) => b.end.localeCompare(a.end))[0];
+    const periods = [['block', 'This block', cur && cur.start], ['last', 'Last block', prev && prev.start], ['6w', 'Last 6 weeks', L.addDays(today, -41)]].filter(p => p[2]);
+    const sel = periods.find(p => p[0] === rv.hp) || periods[0]; const from = sel[2]; const to = sel[0] === 'last' ? prev.end : today;
+    const rows = L.trackerHealth(D, from, to, today);
+    const fmtV = r => r.value == null ? '–' : r.key === 'time' ? `${r.value} s` : r.key === 'decisions' ? String(r.value) : `${r.value}%`;
+    const fmtT = r => r.key === 'time' ? `${r.target} s or less` : r.key === 'decisions' ? `${r.target}+ per block` : `${r.target}%${r.target < 100 ? ' or more' : ''}`;
+    return `<section class="band"><h1>Review</h1>${tabs}
+      <p class="small muted">The success measures from your requirements doc, worked out from your own log: is the tracker itself working?</p>
+      <div class="row">${periods.map(p => uchip(p[1], 'rev.hp', p[0], sel[0])).join('')}</div><p class="small muted">${esc(fmtShort(from))} to ${esc(fmtShort(to))}</p>
+      <ul class="health">${rows.map(r => `<li><span class="led ${r.ok == null ? 'led-off' : r.ok ? 'led-start' : 'led-foot'}"></span><div class="grow"><strong>${esc(r.label)}</strong><p class="small muted">${esc(r.detail)}${r.note ? ' · ' + esc(r.note) : ''}</p></div>
+        <div class="hv"><b>${esc(fmtV(r))}</b><small class="muted">target ${esc(fmtT(r))}</small></div></li>`).join('')}</ul>
+      <p class="small muted">Green: on target. Orange: not yet. Grey: not enough data.</p></section>`;
+  }
   if (rv.view === 'flags') { const f = L.flags(D, today); return `<section class="band"><h1>Review</h1>${tabs}${f.length ? f.map(flagCard).join('') : '<p class="muted">No flags right now.</p>'}</section>`; }
   if (rv.view === 'block') {
     const blocks = (D.blocks || []).slice().sort((a, b) => b.start.localeCompare(a.start));
@@ -111,7 +125,7 @@ VIEWS.review = () => {
   const curWs = L.weekStart(today); const ws = rv.ws || L.addDays(curWs, -7);
   const w = L.weeklyReview(D, ws, today); const isCur = ws === curWs;
   const due = w.comp.planned - w.comp.upcoming; const head = `${w.done} session${w.done === 1 ? '' : 's'} logged${due > 0 ? `, ${w.comp.done + w.comp.modified} of ${due} planned done (${w.comp.pct}%)` : ''}, load ${Math.round(w.wc.load)}${w.wc.ratio ? ' (' + r1(w.wc.ratio) + '× average)' : ''}, ${w.flags.length} flag${w.flags.length === 1 ? '' : 's'}.`;
-  const lastExp = P().lastExport; const expDays = window.__PLATFORM === 'pages' ? 14 : 30; const expOld = !lastExp || L.diffDays(lastExp.slice(0, 10), today) > expDays;
+  const lastExp = P().lastExport; const expDays = window.__PLATFORM === 'pages' ? 7 : 30; const expOld = !lastExp || L.diffDays(lastExp.slice(0, 10), today) > expDays;
   return `<section class="band"><h1>Review</h1>${tabs}
     <div class="weeknav">${btn('‹', 'rev-week', { delta: -7 }, 'icon')}<div><strong>${isCur ? 'This week so far' : 'Week of ' + esc(fmtShort(ws))}</strong><span class="muted small">${esc(fmtShort(ws))} to ${esc(fmtShort(w.we))}</span></div>${btn('›', 'rev-week', { delta: 7 }, 'icon')}</div>
     <p class="headline">${esc(head)}</p>
@@ -127,7 +141,7 @@ VIEWS.review = () => {
     <h2>Pain</h2>${w.pain.length ? `<ul class="plain">${w.pain.map(p => `<li>${esc(p.site)}: ${p.now != null ? p.now + '/10' : 'none logged'} <span class="muted">(week before ${p.prev != null ? p.prev + '/10' : '–'})</span></li>`).join('')}</ul>` : '<p class="muted small">No pain logged.</p>'}
     <h2>Skipped</h2>${w.skips.length ? `<ul class="plain">${w.skips.map(s => `<li>${esc(fmtShort(s.date))} ${esc(s.name)}: <b>${esc(s.reason)}</b></li>`).join('')}</ul>` : '<p class="muted small">Nothing skipped.</p>'}
     ${w.comp.rows.length ? `<h2>Target vs actual</h2><table class="stack"><thead><tr><th>Day</th><th>Exercise</th><th>Target</th><th>Actual</th></tr></thead><tbody>${w.comp.rows.map(r => `<tr><td>${esc(fmtShort(r.date))}</td><td>${esc(r.name)}</td><td>${esc(r.target)}</td><td>${esc(r.actual)}</td></tr>`).join('')}</tbody></table>` : ''}
-    ${expOld ? `<p class="small note">No export in the last ${expDays} days. ${btn('Download a backup', 'export-json', {}, 'link')}</p>` : ''}
+    ${expOld ? `<p class="small note">No backup in the last ${expDays} days. ${btn('Back up now', 'backup', {}, 'link')}</p>` : ''}
   </section>`;
 };
 
@@ -161,9 +175,9 @@ VIEWS.settings = () => {
       <p class="small"><b>Coming from the claude.ai version?</b> Export JSON there, then Import JSON here.</p>` : ''}
       <p class="small" ${st.platform === 'pages' ? 'hidden' : ''}>${st.mode === 'db' ? 'Stored in your private area of this page’s database. People you share the page with, editors included, cannot read it. A copy stays on this device so the log still opens without signal; changes made offline sync when you reconnect.' : 'The database is not available here, so data is saved on this device only. Export regularly.'}</p>
       ${st.error ? `<p class="err">${esc(st.error)}</p>` : ''}${st.waiting ? `<p class="small">${st.waiting} change${st.waiting > 1 ? 's' : ''} waiting to sync. ${btn('Retry now', 'flush', {}, 'link')}</p>` : ''}
-      <div class="row wrap">${btn('Export everything (JSON)', 'export-json', {}, 'primary')}${btn('Import JSON', 'import-json')}${btn('Import runs (GPX, TCX, CSV)', 'runs')}</div>
+      <div class="row wrap">${btn('Back up now', 'backup', {}, 'primary')}${btn('Download JSON', 'export-json')}${btn('Import JSON', 'import-json')}${btn('Import runs (GPX, TCX, CSV)', 'runs')}</div>
       <p class="small muted">CSV tables:</p><div class="row wrap">${Object.keys(L.exportCSVs({ ...D, sessions: [] })).map(f => btn(f, 'export-csv', { file: f }, 'ghost small')).join('')}</div>
-      <p class="small muted">${P().lastExport ? 'Last JSON export ' + esc(fmtDay(P().lastExport.slice(0, 10))) + '.' : 'Not exported yet.'} ${D.sessions.length} sessions, ${D.pain.length} pain entries.</p></div>
+      <p class="small muted">${P().lastExport ? 'Last backup ' + esc(fmtDay(P().lastExport.slice(0, 10))) + '.' : 'No backup yet.'} Back up now opens your phone’s share sheet: choose Save to Files (iCloud Drive) or Google Drive. ${D.sessions.length} sessions, ${D.pain.length} pain entries.</p></div>
     <div class="card"><h2>Safety</h2><p class="small">This tracker is a training log, not medical advice. Flags are conservative rules of thumb, each linked to its source; they prompt a check, never a verdict. It does not diagnose injuries. If pain is sharp, sudden, comes with a pop, swelling or bruising, or does not settle, see a physiotherapist or doctor.</p></div>
   </section>`;
 };

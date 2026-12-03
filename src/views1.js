@@ -83,6 +83,7 @@ VIEWS.today = () => {
       ${sel <= today ? `<div class="row wrap">${btn('Log a session', 'log-new', {}, 'primary')}${lastTypes.map(s => btn('Repeat ' + esc(sessionTitle(s).toLowerCase()), 'log-repeat', { id: s.id })).join('')}</div>` : btn('Add a session', 'add', { date: sel })}</div>`}
     ${list.length && sel <= today ? `<div class="row">${btn('Log another session', 'log-new', {}, 'ghost')}</div>` : ''}
   </section>
+  ${backupNudge()}
   <section class="band">
     <div class="sec-h"><h2>Flags</h2><span class="count">${flags.length}</span></div>
     ${flags.length ? flags.map(flagCard).join('') : `<p class="muted">No flags. Load, finger load, spacing and pain are all inside your limits.</p>`}
@@ -96,6 +97,14 @@ VIEWS.today = () => {
   <section class="band"><div class="row wrap">${btn('Log pain', 'pain', {}, 'ghost')}${btn('Bodyweight', 'bw', {}, 'ghost')}${btn('Import runs', 'runs', {}, 'ghost')}</div>
     <p class="small muted note">Not medical advice. Flags are rules of thumb with sources listed in Settings.</p></section>`;
 };
+function backupAge() { const t = P().lastExport; return t ? L.diffDays(t.slice(0, 10), L.today()) : null; }
+function backupNudge() {
+  const age = backupAge(); const logged = D.sessions.filter(L.isDone).length;
+  if (!logged || (age != null && age < 7)) return '';
+  return `<section class="band"><div class="card backup"><div class="sec-h"><h2>Back up your log</h2></div>
+    <p class="small">${age == null ? 'No backup yet.' : `Last backup ${age} days ago.`} Your log lives only on this device; a backup in iCloud Drive or Google Drive keeps it safe if the phone is lost or the app is removed.</p>
+    ${btn('Back up now', 'backup', {}, 'primary')}</div></section>`;
+}
 function loadPanel(wc, T) {
   if (wc.baseWeeks < 2) return `<div class="kv"><span>Load so far</span><b>${Math.round(wc.load)}</b><span class="muted">RPE × min</span></div><div class="kv"><span>Finger load</span><b>${Math.round(wc.finger)}</b><span class="muted">${wc.tut} s hanging · ${wc.near} limit tries</span></div>
     <p class="small muted">Spike flags start once you have 2 weeks of logs to compare against.</p>`;

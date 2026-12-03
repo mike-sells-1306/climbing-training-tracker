@@ -104,14 +104,14 @@ Object.assign(ACT, {
   uset: d => { setPath(ui, d.path, parseVal(d)); render(); },
   utoggle: d => { setPath(ui, d.path, !getPath(ui, d.path)); render(); },
   sset: d => { setPath(ui.sheet, d.path, parseVal(d)); renderSheet(); },
-  dset: d => { setPath(ui.draft, d.path, parseVal(d)); if (d.path === 'type' && ui.draft.type === 'benchmark') ui.draft._bw = ui.draft._bw ?? L.bwOn(D, ui.draft.date); render(); },
+  dset: d => { setPath(ui.draft, d.path, parseVal(d)); ui.draftChanged = true; if (d.path === 'type' && ui.draft.type === 'benchmark') ui.draft._bw = ui.draft._bw ?? L.bwOn(D, ui.draft.date); render(); },
   dtoggle: d => { setPath(ui.draft, d.path, !getPath(ui.draft, d.path)); render(); },
   pset: d => { const p = clone(P()); setPath(p, d.path, parseVal(d)); Store.saveProfile(p); render(); },
   ptoggle: d => { const p = clone(P()); setPath(p, d.path, !getPath(p, d.path)); Store.saveProfile(p); render(); },
   dur: d => { ui.draft.durationMin = Math.max(0, (+ui.draft.durationMin || 0) + +d.delta); render(); },
   'cfg-att': d => { const c = ui.draft._cfg; c.attempts = Math.max(1, c.attempts + +d.delta); render(); },
   'cfg-tag': d => { const a = ui.draft._cfg[d.field]; const i = a.indexOf(d.val); if (i >= 0) a.splice(i, 1); else a.push(d.val); render(); },
-  'climb-add': d => { const c = ui.draft._cfg; const isBoard = ui.draft.type === 'board';
+  'climb-add': d => { ui.draftChanged = true; const c = ui.draft._cfg; const isBoard = ui.draft.type === 'board';
     ui.draft.climbs.push({ id: L.uid('c_'), grade: d.grade, scale: scale(), style: c.style === 'attempt' ? 'attempt' : c.style, sent: c.style !== 'attempt', attempts: c.style === 'flash' || c.style === 'onsight' ? 1 : c.attempts,
       angle: isBoard ? `${c.boardAngle}°` : c.angle, holds: c.holds.slice(), moves: c.moves.slice(), ...(isBoard ? { board: c.board, boardAngle: c.boardAngle } : {}) });
     toast(`${d.grade} added`); render(); },
@@ -136,6 +136,7 @@ Object.assign(ACT, {
     const blk = L.blockFor(D, s.date); s.blockId = blk ? blk.id : null;
     if (old && d._baseRev != null && old.rev !== d._baseRev) s.conflict = { at: L.nowISO(), theirs: Object.fromEntries(Object.entries(old).filter(([k]) => k !== 'history' && k !== 'conflict')) };
     if (s.type === 'benchmark' && d._bw != null && d._bw !== d._bw0) { D.bodyweight = (D.bodyweight || []).filter(b => b.date !== s.date); D.bodyweight.push({ id: L.uid('bw_'), date: s.date, kg: d._bw }); Store.saveList('bodyweight'); }
+    if (!old || d._fromPlan) s.logSec = Math.max(1, Math.round((Date.now() - (d._t0 || Date.now())) / 1000));
     const warns = L.checkPlacement(D, s, s.date).filter(w => !w.info);
     s = saveS(old, s); ui.draft = null; ui.day = s.date === L.today() ? null : s.date; ui.draftConflict = false;
     toast(`Saved · load ${L.sessionLoad(s)}${s.status === 'modified' ? ' · marked modified' : ''}${warns.length ? ' · ' + warns[0].msg : ''}${blk ? '' : ' · outside any block'}`);
@@ -214,6 +215,20 @@ Object.assign(ACT, {
     closeSheet(); toast(`${rs.length} run${rs.length > 1 ? 's' : ''} imported`); render(); },
   'import-json': () => openSheet({ kind: 'importJson', title: 'Import JSON' }),
   'import-do': async () => { const s = ui.sheet; s.busy = true; renderSheet(); await Store.replaceAll(s.data, (a, b) => { s.done = a; s.total = b; renderSheet(); }); closeSheet(); toast('Import complete'); render(); },
+  backup: async () => {
+    const name = `climbing-tracker-backup-${L.today()}.json`; const text = JSON.stringify(L.exportData(D), null, 1);
+    const mark = () => { const p = clone(P()); p.lastExport = L.nowISO(); Store.saveProfile(p); render(); };
+    let file = null; try { file = new File([text], name, { type: 'application/json' }); } catch (e) { file = null; }
+    if (file && navigator.canShare && navigator.share) {
+      let ok = false; try { ok = navigator.canShare({ files: [file] }); } catch (e) { ok = false; }
+      if (ok) { try { await navigator.share({ files: [file], title: 'Climbing tracker backup' }); mark(); toast('Backup saved'); return; }
+        catch (e) { if (e && e.name === 'AbortError') { toast('Backup cancelled'); return; } } }
+    }
+    if (await saveFile(name, text)) mark();
+  },
+  decide: d => { const ex = (D.decisions || []).find(x => x.flagId === d.id);
+    D.decisions = ex ? D.decisions.filter(x => x !== ex) : [...(D.decisions || []), { id: L.uid('d_'), flagId: d.id, req: d.req || '', title: d.title || '', date: L.today(), at: L.nowISO() }];
+    Store.saveList('decisions'); toast(ex ? 'Removed' : 'Noted: counts toward tracker health'); render(); },
   'export-json': async () => { const ok = await saveFile(`climbing-tracker-${L.today()}.json`, JSON.stringify(L.exportData(D), null, 1)); if (ok) { const p = clone(P()); p.lastExport = L.nowISO(); Store.saveProfile(p); render(); } },
   'export-csv': d => saveFile(d.file.replace('.csv', `-${L.today()}.csv`), L.exportCSVs(D)[d.file]),
   'copy-text': async () => { try { await navigator.clipboard.writeText(ui.sheet.text); toast('Copied'); } catch (e) { const t = document.querySelector('#sheet textarea'); t.select(); toast('Select all and copy'); } },
@@ -230,7 +245,7 @@ Object.assign(ACT, {
     if (!s.bw) { s.err = 'Add your bodyweight; benchmark % bodyweight needs it.'; return render(); }
     if (!Object.values(s.av).some(m => +m > 0)) { s.err = 'Mark at least one day as available.'; return render(); }
     if (s.goal.target === '' || s.goal.target == null) { s.err = 'Set a target for your first goal.'; return render(); }
-    const profile = { setupDone: true, createdAt: L.nowISO(), disciplines: ['bouldering', 'board'], boulderScale: s.boulderScale, units: s.units, limitV: s.limitV === '' ? '' : +s.limitV,
+    const profile = { setupDone: true, schema: L.SCHEMA, createdAt: L.nowISO(), disciplines: ['bouldering', 'board'], boulderScale: s.boulderScale, units: s.units, limitV: s.limitV === '' ? '' : +s.limitV,
       equipment: { ...s.eq, boardAngle: +s.eq.boardAngle || 40 }, availability: Object.fromEntries(Object.entries(s.av).map(([k, v]) => [k, +v])), thresholds: {} };
     const goal = { id: L.uid('g_'), type: s.goal.type, status: 'active', createdAt: L.nowISO(), deadline: s.goal.deadline,
       ...(s.goal.type === 'outcome' ? { title: `Send ${L.vToDisplay(+s.goal.target, s.boulderScale)}`, metric: 'grade', target: +s.goal.target, baseline: s.limitV === '' ? '' : +s.limitV }

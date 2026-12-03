@@ -4,6 +4,7 @@ function route() {
   const h = (location.hash || '#today').slice(1);
   ui.tab = TAB_IDS.includes(h) ? h : 'today';
   if (ui.tab !== 'log' && ui.draft && ui.draft._isNew && !ui.draftChanged && !(ui.draft.climbs || []).length) ui.draft = null;
+  if (ui.tab === 'log' && ui.draft && !ui.draftChanged) ui.draft._t0 = Date.now();
   ui.sheet = null; ui.lastTab = null; render(); window.scrollTo(0, 0);
 }
 let rq = null; const schedule = () => { if (rq) return; rq = requestAnimationFrame(() => { rq = null; render(); }); };
@@ -27,3 +28,4 @@ Store.init(() => schedule(), st => {
 route();
 if (window.__PLATFORM === 'pages' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__ct = { Store, ACT, ui, L };
+window.__ct.render = render;

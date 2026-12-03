@@ -1,5 +1,5 @@
 /* Service worker for the GitHub Pages build: lets the installed app open with no signal. */
-const CACHE = 'cbt-502e272e26';
+const CACHE = 'cbt-704f4b7053';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

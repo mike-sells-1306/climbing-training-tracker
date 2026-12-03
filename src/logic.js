@@ -170,22 +170,34 @@ L.plannedLoad = s => s.planned ? (+s.planned.rpe || 0) * (+s.planned.durationMin
 L.sorted = state => (state.sessions || []).slice().sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 
 // Limit grade as of a date: hardest send in the previous 56 days, else the profile's stated limit, else hardest ever attempted.
-L.limitV = (state, asOf) => {
-  const from = L.addDays(asOf, -56); let best = null, tried = null;
-  for (const s of state.sessions || []) {
-    if (!L.isDone(s) || s.date > asOf) continue;
-    for (const c of s.climbs || []) {
-      const v = L.gradeV(c.grade, c.scale); if (v == null) continue;
-      if (tried == null || v > tried) tried = v;
-      if (c.sent && s.date >= from && (best == null || v > best)) best = v;
-    }
+// Indexed once per sessions list (the store replaces the list on every change), then answered per date from a memo.
+const LIMIT_CACHE = new WeakMap();
+const firstAfter = (arr, date) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m][0] <= date) lo = m + 1; else hi = m; } return lo; };
+L.limitIndex = state => {
+  const list = state.sessions || []; const pl = state.profile && state.profile.limitV;
+  const hit = LIMIT_CACHE.get(list); if (hit && hit.len === list.length && hit.pl === pl) return hit.at;
+  const sends = [], tries = [];
+  for (const s of list) {
+    if (!L.isDone(s)) continue;
+    for (const c of s.climbs || []) { const v = L.gradeV(c.grade, c.scale); if (v == null) continue; tries.push([s.date, v]); if (c.sent) sends.push([s.date, v]); }
   }
-  if (best != null) return { v: best, basis: 'hardest send in the last 8 weeks' };
-  const p = state.profile && state.profile.limitV;
-  if (p != null && p !== '') return { v: +p, basis: 'limit grade set in your profile' };
-  if (tried != null) return { v: tried, basis: 'hardest grade attempted' };
-  return { v: null, basis: 'no climbs logged yet' };
+  const byDate = (a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; sends.sort(byDate); tries.sort(byDate);
+  const prefMax = []; let mx = null; for (const t of tries) { mx = mx == null || t[1] > mx ? t[1] : mx; prefMax.push(mx); }
+  const memo = new Map();
+  const at = asOf => {
+    if (memo.has(asOf)) return memo.get(asOf);
+    const from = L.addDays(asOf, -56); let best = null;
+    for (let i = firstAfter(sends, asOf) - 1; i >= 0 && sends[i][0] >= from; i--) if (best == null || sends[i][1] > best) best = sends[i][1];
+    const ti = firstAfter(tries, asOf) - 1; const tried = ti >= 0 ? prefMax[ti] : null;
+    const r = best != null ? { v: best, basis: 'hardest send in the last 8 weeks' }
+      : pl != null && pl !== '' ? { v: +pl, basis: 'limit grade set in your profile' }
+      : tried != null ? { v: tried, basis: 'hardest grade attempted' } : { v: null, basis: 'no climbs logged yet' };
+    memo.set(asOf, r); return r;
+  };
+  LIMIT_CACHE.set(list, { len: list.length, pl, at });
+  return at;
 };
+L.limitV = (state, asOf) => L.limitIndex(state)(asOf);
 L.sessionFinger = (state, s, T) => {
   T = T || L.T(state);
   const lim = L.limitV(state, s.date);
@@ -520,6 +532,29 @@ L.blockReview = (state, block) => {
   return { rows, goals };
 };
 
+/* ---------- tracker health: the success measures, computed from the log ---------- */
+const pct = (a, b) => b ? Math.round(100 * a / b) : null;
+L.median = xs => { const a = xs.slice().sort((x, y) => x - y); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+L.trackerHealth = (state, from, to, today) => {
+  today = today || L.today(); if (to > today) to = today; const T = L.T(state);
+  const all = state.sessions || []; const inRange = all.filter(s => s.date >= from && s.date <= to);
+  const due = inRange.filter(s => s.planned && !(s.status === 'planned' && s.date >= today));
+  const answered = due.filter(s => s.status !== 'planned').length, completed = due.filter(L.isDone).length;
+  const timed = inRange.filter(s => L.isDone(s) && +s.logSec > 0).map(s => +s.logSec);
+  const ended = (state.blocks || []).filter(b => b.end >= from && b.end <= to && b.end < today);
+  const retested = ended.filter(b => all.some(s => L.isDone(s) && (s.bench || []).length && s.date >= L.addDays(b.end, -7) && s.date <= L.addDays(b.end, 7)));
+  const flags = L.flags(state, today, T); const decisions = (state.decisions || []).filter(d => d.date >= from && d.date <= to);
+  const row = (key, label, value, target, better, detail, note) => ({ key, label, value, target, better, detail, note, ok: value == null ? null : better === 'low' ? value <= target : value >= target });
+  return [
+    row('logged', 'Planned sessions logged or skipped', pct(answered, due.length), 90, 'high', `${answered} of ${due.length} due`, 'Stands in for "sessions logged out of sessions trained": the app cannot see sessions you never log.'),
+    row('time', 'Median time to log a session', timed.length ? Math.round(L.median(timed)) : null, 60, 'low', `${timed.length} log${timed.length === 1 ? '' : 's'} timed`, 'Timed from opening the log to saving it.'),
+    row('compliance', 'Planned sessions done or modified', pct(completed, due.length), 80, 'high', `${completed} of ${due.length} due`),
+    row('retest', 'Blocks retested at the end', pct(retested.length, ended.length), 100, 'high', `${retested.length} of ${ended.length} finished block${ended.length === 1 ? '' : 's'}`),
+    row('why', 'Flags with a "why"', flags.length ? pct(flags.filter(f => f.why && L.SOURCES[f.src]).length, flags.length) : 100, 100, 'high', `${flags.length} flag${flags.length === 1 ? '' : 's'} right now`),
+    row('decisions', 'Decisions changed by a flag or review', decisions.length, 1, 'high', 'Tap "I changed my plan because of this" under a flag\'s why.', 'Aim for at least one per block.')
+  ];
+};
+
 /* ---------- edits with history (NFR-02) ---------- */
 L.withHistory = (old, next) => {
   if (!old) return { ...next, createdAt: next.createdAt || L.nowISO(), updatedAt: L.nowISO(), rev: 1, history: [] };
@@ -528,13 +563,26 @@ L.withHistory = (old, next) => {
 };
 
 /* ---------- export / import (NFR-03) ---------- */
-L.COLLECTIONS = ['bodyweight', 'goals', 'seasons', 'blocks', 'templates', 'sessions', 'pain'];
-L.exportData = state => ({ app: 'climbing-training-tracker', schema: 1, exportedAt: L.nowISO(), profile: state.profile || {}, ...Object.fromEntries(L.COLLECTIONS.map(k => [k, state[k] || []])) });
+L.COLLECTIONS = ['bodyweight', 'goals', 'seasons', 'blocks', 'templates', 'sessions', 'pain', 'decisions'];
+/* Data format version. Bump it whenever stored fields change, and add a step to L.migrate.
+   1: v1 (3 Dec 2026). 2: adds the decisions list and session.logSec (v1.1). */
+L.SCHEMA = 2;
+L.schemaOf = data => +((data && data.profile && data.profile.schema) || (data && data.schema) || 1);
+// Bring stored or imported data up to the current format. Steps only add or fill fields, so running it twice is harmless.
+L.migrate = data => {
+  const from = L.schemaOf(data);
+  if (from > L.SCHEMA) throw new Error(`This data was saved by a newer version of the tracker (format ${from}, this app reads up to ${L.SCHEMA}). Reload the app to update it first.`);
+  const out = { ...data };
+  for (const k of L.COLLECTIONS) if (!Array.isArray(out[k])) out[k] = [];      // step 1 -> 2: decisions list
+  if (out.profile && out.profile.setupDone && out.profile.schema !== L.SCHEMA) out.profile = { ...out.profile, schema: L.SCHEMA };
+  return { data: out, from, changed: from !== L.SCHEMA || L.COLLECTIONS.some(k => !Array.isArray(data[k])) };
+};
+L.exportData = state => ({ app: 'climbing-training-tracker', schema: L.SCHEMA, exportedAt: L.nowISO(), profile: state.profile || {}, ...Object.fromEntries(L.COLLECTIONS.map(k => [k, state[k] || []])) });
 L.importData = obj => {
   if (!obj || obj.app !== 'climbing-training-tracker') throw new Error('Not a tracker export file.');
-  const out = { profile: obj.profile || {} };
+  const out = { profile: obj.profile || {}, schema: obj.schema };
   for (const k of L.COLLECTIONS) { if (obj[k] != null && !Array.isArray(obj[k])) throw new Error(`"${k}" should be a list.`); out[k] = obj[k] || []; }
-  return out;
+  const m = L.migrate(out).data; delete m.schema; return m;
 };
 const csvCell = v => { if (v == null) return ''; const s = Array.isArray(v) ? v.join(';') : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 L.toCSV = (rows, cols) => [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
